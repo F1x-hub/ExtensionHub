@@ -35,7 +35,12 @@ internal static partial class Program
             view.DefaultBackgroundColor = BackColor;
             using (var icon = ReadResource(light ? "hub/icon-black.png" : "hub/icon-white.png"))
             {
-                if (icon is not null) Icon = Icon.FromHandle(new Bitmap(icon).GetHicon());
+                if (icon is not null)
+                {
+                    // GetHicon returns an independent icon; the decoded bitmap is no longer needed.
+                    using var bitmap = new Bitmap(icon);
+                    Icon = Icon.FromHandle(bitmap.GetHicon());
+                }
             }
             Controls.Add(view);
             HandleCreated += (_, _) => ApplyTitleBarTheme(light);

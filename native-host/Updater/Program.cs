@@ -5,7 +5,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Win32;
-using System.Windows.Forms;
 
 internal static partial class Program
 {
@@ -247,15 +246,7 @@ xwIDAQAB
         OperationState? state = null;
         try
         {
-            try
-            {
-                mutexAcquired = operationMutex.WaitOne(0);
-            }
-            catch (AbandonedMutexException)
-            {
-                mutexAcquired = true;
-            }
-
+            mutexAcquired = TryAcquireOperationMutex(operationMutex);
             if (!mutexAcquired)
             {
                 return ErrorResponse("UPDATE_IN_PROGRESS", "Another update operation is already running.");
@@ -333,7 +324,7 @@ xwIDAQAB
                 return ErrorResponse("EXECUTABLE_PATH_UNKNOWN", "The updater executable path is unavailable.");
             }
 
-            var process = Process.Start(new ProcessStartInfo
+            using var process = Process.Start(new ProcessStartInfo
             {
                 FileName = executable,
                 ArgumentList = { "--execute", state.OperationId },
@@ -530,7 +521,9 @@ xwIDAQAB
         var mutexAcquired = false;
         try
         {
-            mutexAcquired = operationMutex.WaitOne(TimeSpan.FromSeconds(30));
+            // A host killed while it held the lock leaves it abandoned; the
+            // executor then owns it and must not fail the queued update.
+            mutexAcquired = WaitForOperationMutex(operationMutex, TimeSpan.FromSeconds(30));
             if (!mutexAcquired) return;
 
             var config = LoadConfig()
@@ -1217,35 +1210,6 @@ xwIDAQAB
         {
             return null;
         }
-    }
-
-    private static void CopyExecutableWithRetry(string source, string destination)
-    {
-        Exception? last = null;
-        var temporary = destination + ".new-" + Guid.NewGuid().ToString("N");
-        try
-        {
-            File.Copy(source, temporary, overwrite: true);
-            for (var attempt = 0; attempt < 8; attempt += 1)
-            {
-                try
-                {
-                    File.Move(temporary, destination, overwrite: true);
-                    return;
-                }
-                catch (Exception error)
-                {
-                    last = error;
-                    Thread.Sleep(500);
-                }
-            }
-        }
-        finally
-        {
-            TryDeleteFile(temporary);
-        }
-
-        throw new IOException("Could not replace the installed updater executable.", last);
     }
 
     private static InstallConfig? LoadConfig() => ReadJson<InstallConfig>(ConfigPath);

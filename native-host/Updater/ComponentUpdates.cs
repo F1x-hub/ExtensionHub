@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
-using System.Text;
 using System.Text.Json;
 using Microsoft.Win32;
 
@@ -279,8 +278,7 @@ internal static partial class Program
         var acquired = false;
         try
         {
-            try { acquired = mutex.WaitOne(TimeSpan.FromSeconds(30)); }
-            catch (AbandonedMutexException) { acquired = true; }
+            acquired = WaitForOperationMutex(mutex, TimeSpan.FromSeconds(30));
             if (!acquired) return 1;
             var state = ReadComponentOperation() ?? throw new InvalidDataException("Missing component journal.");
             if (state.OperationId != id || !IsComponentOperationPending(state)) return 0;

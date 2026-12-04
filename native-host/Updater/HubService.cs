@@ -99,14 +99,17 @@ internal static partial class Program
         {
             try
             {
-                using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+                // HttpClient.Timeout stops at the response headers here; the same
+                // deadline also bounds the body so a stalled feed cannot hang the hub.
+                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                using var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
                 client.DefaultRequestHeaders.UserAgent.ParseAdd("MovieListHub/" + UpdaterVersion);
-                using var response = client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult();
+                using var response = client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, deadline.Token).GetAwaiter().GetResult();
                 if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
                     throw new HttpRequestException("Not found.", null, response.StatusCode);
                 response.EnsureSuccessStatusCode();
                 if (response.Content.Headers.ContentLength > MaxFeedBytes) throw new InvalidDataException("Feed is too large.");
-                var bytes = response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
+                var bytes = response.Content.ReadAsByteArrayAsync(deadline.Token).GetAwaiter().GetResult();
                 if (bytes.Length > MaxFeedBytes) throw new InvalidDataException("Feed is too large.");
                 return new UTF8Encoding(false, true).GetString(bytes);
             }
