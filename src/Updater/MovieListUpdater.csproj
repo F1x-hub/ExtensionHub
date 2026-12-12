@@ -32,9 +32,9 @@
     <EmbeddedResource Include="Hub\index.html" LogicalName="hub/index.html" />
     <EmbeddedResource Include="Hub\hub.css" LogicalName="hub/hub.css" />
     <EmbeddedResource Include="Hub\hub.js" LogicalName="hub/hub.js" />
-    <EmbeddedResource Include="..\..\src\shared\styles\theme.css" LogicalName="hub/theme.css" />
-    <EmbeddedResource Include="..\..\src\shared\styles\tokens.css" LogicalName="hub/tokens.css" />
-    <EmbeddedResource Include="..\..\src\shared\assets\icons\app\icon128-black.png" LogicalName="hub/icon-black.png" />
-    <EmbeddedResource Include="..\..\src\shared\assets\icons\app\icon128-white.png" LogicalName="hub/icon-white.png" />
+    <EmbeddedResource Include="Hub\movielist\theme.css" LogicalName="hub/theme.css" />
+    <EmbeddedResource Include="Hub\movielist\tokens.css" LogicalName="hub/tokens.css" />
+    <EmbeddedResource Include="Hub\movielist\icon128-black.png" LogicalName="hub/icon-black.png" />
+    <EmbeddedResource Include="Hub\movielist\icon128-white.png" LogicalName="hub/icon-white.png" />
   </ItemGroup>
 </Project>

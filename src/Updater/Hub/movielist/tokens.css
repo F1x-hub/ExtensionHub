@@ -1,0 +1,110 @@
+/**
+ * Canonical semantic UI tokens.
+ *
+ * Shared UI components consume these roles instead of defining page-specific
+ * palettes. Legacy variables remain fallbacks during the visual migration.
+ */
+:root {
+    /* Motion: durations never include a property or easing function. */
+    --motion-duration-instant: 0ms;
+    --motion-duration-press: 80ms;
+    --motion-duration-fast: 120ms;
+    --motion-duration-base: 180ms;
+    --motion-duration-menu: 160ms;
+    --motion-duration-disclosure: 200ms;
+    --motion-duration-slow: 240ms;
+    --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
+    --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+    --motion-ease-spring: cubic-bezier(0.34, 1.2, 0.64, 1);
+    --motion-distance-enter: 6px;
+    --motion-distance-pane: 4px;
+    --motion-scale-enter: 0.985;
+    --motion-scale-press: 0.98;
+
+    /* Compatibility for pages not yet migrated to separate motion tokens. */
+    --ease-out: var(--motion-ease-out);
+    --ease-spring: var(--motion-ease-spring);
+    --ease-in-out: var(--motion-ease-standard);
+    --transition: color var(--motion-duration-base) var(--motion-ease-out),
+        background-color var(--motion-duration-base) var(--motion-ease-out),
+        border-color var(--motion-duration-base) var(--motion-ease-out),
+        box-shadow var(--motion-duration-base) var(--motion-ease-out),
+        opacity var(--motion-duration-base) var(--motion-ease-out),
+        transform var(--motion-duration-base) var(--motion-ease-out);
+
+    /* Surfaces and content */
+    --ui-color-page: var(--theme-bg-primary, var(--primary-bg, #09090b));
+    --ui-color-surface: var(--theme-bg-secondary, var(--secondary-bg, #121214));
+    --ui-color-surface-muted: var(--theme-bg-tertiary, var(--accent-bg, #18181b));
+    --ui-color-surface-card: var(--theme-bg-card, var(--secondary-bg, #121214));
+    --ui-color-content: var(--theme-text-primary, var(--text-primary, #f4f4f5));
+    --ui-color-content-muted: var(--theme-text-secondary, var(--text-secondary, #a1a1aa));
+    --ui-color-content-subtle: var(--theme-text-muted, var(--text-muted, #a1a1aa));
+    --ui-color-border: var(--theme-border, rgba(255, 255, 255, 0.08));
+    --ui-color-border-hover: var(--theme-border-hover, rgba(255, 255, 255, 0.16));
+    /* Canonical theme roles win over legacy page-local aliases. */
+    --ui-color-interactive: var(--theme-accent, var(--accent-color, #fafafa));
+    --ui-color-interactive-hover: var(--theme-accent-hover, var(--accent-hover, #e4e4e7));
+
+    /* Fixed dark broadcast content, like the movie image, independent of shell theme. */
+    --ui-broadcast-bg: #09090b;
+    --ui-broadcast-content: #f4f4f5;
+    --ui-broadcast-muted: #a1a1aa;
+    --ui-broadcast-border: rgba(255, 255, 255, 0.16);
+
+    /* Semantic exceptions: reserve chromatic color for meaning, not decoration. */
+    --ui-color-status-success: var(--success, #28a745);
+    --ui-color-status-warning: var(--warning, #ffc107);
+    --ui-color-status-danger: var(--danger, #dc3545);
+    --ui-color-status-info: var(--info, #17a2b8);
+
+    /* Controls */
+    --ui-control-padding-y: var(--space-sm, 8px);
+    --ui-control-padding-x: var(--space-md, 16px);
+    --ui-control-radius: var(--radius-md, 8px);
+    --ui-control-font-size: var(--font-size-md);
+    --ui-control-font-weight: 500;
+    --ui-control-gap: var(--space-xs, 4px);
+    --ui-control-transition: var(--transition-base, 0.3s ease);
+
+    /* Button semantic roles — neutral Yin-Yang chrome. */
+    --ui-button-primary-bg: linear-gradient(135deg, #ffffff 0%, #e4e4e7 100%);
+    --ui-button-primary-bg-hover: linear-gradient(135deg, #f4f4f5 0%, #d4d4d8 100%);
+    --ui-button-primary-content: #09090b;
+    --ui-button-primary-content-hover: #000000;
+    --ui-button-primary-border: rgba(255, 255, 255, 0.15);
+    --ui-button-primary-shadow-hover: 0 6px 20px rgba(255, 255, 255, 0.2);
+    --ui-button-danger-bg: #ef4444;
+    --ui-button-danger-bg-hover: #dc2626;
+    --ui-button-danger-shadow-hover: 0 4px 12px rgba(239, 68, 68, 0.3);
+}
+
+.light-theme {
+    --ui-button-primary-bg: linear-gradient(135deg, #09090b 0%, #27272a 100%);
+    --ui-button-primary-bg-hover: linear-gradient(135deg, #18181b 0%, #3f3f46 100%);
+    --ui-button-primary-content: #ffffff;
+    --ui-button-primary-content-hover: #ffffff;
+    --ui-button-primary-border: rgba(0, 0, 0, 0.1);
+    --ui-button-primary-shadow-hover: 0 6px 20px rgba(9, 9, 11, 0.2);
+}
+
+/*
+ * The scale that the display or the page's zoom puts on everything (Windows at 125 %, Ctrl + to 150 %). CSS cannot
+ * read the number, so the usual ones are named here and any other counts as 1. It is for the few things that have
+ * to take the scale back out of themselves: Chrome runs a transform animation of an SVG's part off the page's
+ * thread only where the zoom is exactly 1 (the rank frames, achievements.css and navigation.css).
+ */
+:root { --display-scale: 1; }
+@media (resolution: 0.5dppx) { :root { --display-scale: 0.5; } }
+@media (resolution: 0.75dppx) { :root { --display-scale: 0.75; } }
+@media (resolution: 0.8dppx) { :root { --display-scale: 0.8; } }
+@media (resolution: 0.9dppx) { :root { --display-scale: 0.9; } }
+@media (resolution: 1.1dppx) { :root { --display-scale: 1.1; } }
+@media (resolution: 1.25dppx) { :root { --display-scale: 1.25; } }
+@media (resolution: 1.5dppx) { :root { --display-scale: 1.5; } }
+@media (resolution: 1.75dppx) { :root { --display-scale: 1.75; } }
+@media (resolution: 2dppx) { :root { --display-scale: 2; } }
+@media (resolution: 2.25dppx) { :root { --display-scale: 2.25; } }
+@media (resolution: 2.5dppx) { :root { --display-scale: 2.5; } }
+@media (resolution: 3dppx) { :root { --display-scale: 3; } }

@@ -192,10 +192,10 @@ try
     var flags = BindingFlags.Static | BindingFlags.NonPublic;
     var ownVersion = (string)updater.GetField("UpdaterVersion", flags)!.GetValue(null)!;
     var projectDirectory = new DirectoryInfo(AppContext.BaseDirectory);
-    while (projectDirectory is not null && !File.Exists(Path.Combine(projectDirectory.FullName, "Updater", "MovieListUpdater.csproj")))
+    while (projectDirectory is not null && !File.Exists(Path.Combine(projectDirectory.FullName, "src", "Updater", "MovieListUpdater.csproj")))
         projectDirectory = projectDirectory.Parent;
     var projectVersion = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(Path.Combine(
-        projectDirectory?.FullName ?? throw new Exception("Updater project not found."), "Updater", "MovieListUpdater.csproj")),
+        projectDirectory?.FullName ?? throw new Exception("Updater project not found."), "src", "Updater", "MovieListUpdater.csproj")),
         "<Version>(.*?)</Version>").Groups[1].Value;
     if (ownVersion != projectVersion) throw new Exception($"Host version {ownVersion} drifted from csproj {projectVersion}.");
     var stateType = updater.GetNestedType("OperationState", BindingFlags.NonPublic)!;

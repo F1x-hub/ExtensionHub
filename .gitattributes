@@ -1,0 +1,8 @@
+# Text is LF everywhere: embedded hub resources and signed files must not change with the checkout.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.exe binary
+
+# Recorded protocol fixtures are byte-exact.
+contracts/** -text

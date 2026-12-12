@@ -1,0 +1,11 @@
+bin/
+obj/
+artifacts/
+publish/
+node_modules/
+.vs/
+*.user
+
+# Signing keys never live in the repository (see ../ExtensionHub-secrets/).
+*.pem
+*.key

@@ -8,6 +8,6 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Updater/MovieListUpdater.csproj" />
+    <ProjectReference Include="../../src/Updater/MovieListUpdater.csproj" />
   </ItemGroup>
 </Project>
