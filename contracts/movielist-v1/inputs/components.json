@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "productId": "movielist",
+  "channel": "stable",
+  "publishedAt": "2026-12-01T22:48:41.630Z",
+  "components": {
+    "extension": {
+      "version": "1.5.15",
+      "assetName": "MovieList-extension-1.5.15.zip",
+      "assetUrl": "https://github.com/F1x-hub/MovieListExtension/releases/download/v1.5.15/MovieList-extension-1.5.15.zip",
+      "sha256": "17bed2de30725712c7b229092494e9c59fc9f33edd60d39a6522890205f38c7e",
+      "size": 13901649,
+      "minUpdaterVersion": "1.1.4"
+    },
+    "updater": {
+      "version": "1.2.2",
+      "assetName": "MovieListSetup.exe",
+      "assetUrl": "https://github.com/F1x-hub/MovieListExtension/releases/download/v1.5.15/MovieListSetup.exe",
+      "sha256": "4afab3b2d31b465c80c64db861f13e21c835e1d32eca1e448ad5311b1d6729cd",
+      "size": 52053467
+    },
+    "mediaPlayerSuite": {
+      "version": "0.1.9",
+      "assetName": "MediaPlayerSuiteSetup.exe",
+      "assetUrl": "https://github.com/F1x-hub/MovieListExtension/releases/download/v1.5.15/MediaPlayerSuiteSetup.exe",
+      "sha256": "7629e4c1c2967970e2a7a6b009bb753d9158b2dff00ccad7e22795b47c5f0ae1",
+      "size": 485281530,
+      "minUpdaterVersion": "1.1.4",
+      "apiMajor": 1,
+      "buildId": "16755fbe527ba892f7f438028319088a675ea76ee498de27c637c1168ebf1e6e"
+    }
+  }
+}

@@ -1,0 +1,542 @@
+{
+  "contract": "movielist-v1",
+  "recordedFrom": {
+    "hubVersion": "1.2.2",
+    "executable": "MovieListUpdater.exe"
+  },
+  "group": "abandon",
+  "about": "abandon: the extension reloaded and still runs another version, so it gives up on the confirmation.",
+  "cases": [
+    {
+      "name": "operation-id-invalid",
+      "about": "operationId is not a GUID.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "abandon",
+          "operationId": "x"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "ABANDON_INVALID",
+          "error": "The update operation identifier is invalid."
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "no-journal",
+      "about": "Nothing to abandon.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "abandon",
+          "operationId": "11111111-1111-4111-8111-111111111111"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "ABANDON_INVALID",
+          "error": "No matching update is waiting for confirmation."
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "operation-id-mismatch",
+      "about": "Another operation is waiting.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "abandon",
+          "operationId": "22222222-2222-4222-8222-222222222222"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "ABANDON_INVALID",
+          "error": "No matching update is waiting for confirmation."
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "not-awaiting-confirmation",
+      "about": "Only an update that waits for confirmation can be abandoned.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "downloading",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "abandon",
+          "operationId": "11111111-1111-4111-8111-111111111111"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "ABANDON_INVALID",
+          "error": "No matching update is waiting for confirmation."
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "downloading",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "reload-version-mismatch",
+      "about": "The reason the extension sends: the journal becomes failed with that code.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false,
+          "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111"
+        },
+        "files": {
+          "<EXT_PARENT>/.movielist-updater/recovery/11111111-1111-4111-8111-111111111111/manifest.json": {
+            "manifest_version": 3,
+            "name": "MovieList",
+            "version": "1.6.1",
+            "key": "<KEY>"
+          },
+          "<EXT_PARENT>/.movielist-updater/staging/11111111-1111-4111-8111-111111111111/extracted/manifest.json": {
+            "manifest_version": 3,
+            "name": "MovieList",
+            "version": "1.6.2",
+            "key": "<KEY>"
+          },
+          "<DATA>/operation-11111111-1111-4111-8111-111111111111.json": "{}"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "abandon",
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "reason": "RELOAD_VERSION_MISMATCH"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "status": "failed",
+          "operationId": "11111111-1111-4111-8111-111111111111"
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "failed",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "errorCode": "RELOAD_VERSION_MISMATCH",
+          "errorMessage": "Chrome did not load the updated folder. Select the folder loaded in Chrome in MovieList Hub.",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": "<now>",
+          "executorPid": 0,
+          "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "updaterFolder": [
+          "recovery/",
+          "staging/"
+        ]
+      }
+    },
+    {
+      "name": "without-reason",
+      "about": "No reason: the code is CONFIRMATION_ABANDONED.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "abandon",
+          "operationId": "11111111-1111-4111-8111-111111111111"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "status": "failed",
+          "operationId": "11111111-1111-4111-8111-111111111111"
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "failed",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "errorCode": "CONFIRMATION_ABANDONED",
+          "errorMessage": "Chrome did not load the updated folder. Select the folder loaded in Chrome in MovieList Hub.",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": "<now>",
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "unknown-reason",
+      "about": "Any other reason is replaced by CONFIRMATION_ABANDONED.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "abandon",
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "reason": "USER_CLOSED_BROWSER"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "status": "failed",
+          "operationId": "11111111-1111-4111-8111-111111111111"
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "failed",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "errorCode": "CONFIRMATION_ABANDONED",
+          "errorMessage": "Chrome did not load the updated folder. Select the folder loaded in Chrome in MovieList Hub.",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": "<now>",
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    }
+  ]
+}

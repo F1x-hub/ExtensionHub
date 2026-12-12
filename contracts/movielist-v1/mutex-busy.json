@@ -1,0 +1,617 @@
+{
+  "contract": "movielist-v1",
+  "recordedFrom": {
+    "hubVersion": "1.2.2",
+    "executable": "MovieListUpdater.exe"
+  },
+  "group": "mutex-busy",
+  "about": "Answers while another hub process holds the per-user apply mutex (an executor, a worker or a recovery at logon).",
+  "cases": [
+    {
+      "name": "status-recovery-required",
+      "about": "status cannot recover, so it shows the journal as it is.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "recovery_required",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false,
+          "errorCode": "RECOVERY_REQUIRED",
+          "errorMessage": "The extension folder is missing and no recovery copy is available."
+        },
+        "holdMutex": true
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "operation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "status": "recovery_required",
+            "version": "1.6.2",
+            "installPath": "<EXT>",
+            "errorCode": "RECOVERY_REQUIRED",
+            "errorMessage": "The extension folder is missing and no recovery copy is available.",
+            "startedAt": {
+              "$now": -90
+            },
+            "lastProgressAt": {
+              "$now": -60
+            },
+            "executorPid": 0,
+            "cleanupPending": false
+          }
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "recovery_required",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false,
+          "errorCode": "RECOVERY_REQUIRED",
+          "errorMessage": "The extension folder is missing and no recovery copy is available."
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "status-confirmation-expired",
+      "about": "status cannot expire the confirmation, so it shows awaiting_confirmation.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90030
+          },
+          "lastProgressAt": {
+            "$now": -90000
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "holdMutex": true
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.2",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.2"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "operation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "status": "awaiting_confirmation",
+            "version": "1.6.2",
+            "installPath": "<EXT>",
+            "startedAt": {
+              "$now": -90030
+            },
+            "lastProgressAt": {
+              "$now": -90000
+            },
+            "executorPid": 0,
+            "cleanupPending": false
+          }
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90030
+          },
+          "lastProgressAt": {
+            "$now": -90000
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "confirm",
+      "about": "A valid confirm is refused with the wait code.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "holdMutex": true
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "confirm",
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "version": "1.6.2"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "UPDATE_IN_PROGRESS",
+          "error": "Another update operation is already running."
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "abandon",
+      "about": "A valid abandon is refused with the wait code.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "holdMutex": true
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "abandon",
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "reason": "RELOAD_VERSION_MISMATCH"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "UPDATE_IN_PROGRESS",
+          "error": "Another update operation is already running."
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "dismiss-component",
+      "about": "A valid dismiss is refused with the wait code.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "updater",
+          "version": "1.2.3",
+          "status": "failed",
+          "updatedAt": {
+            "$now": -60
+          },
+          "install": false,
+          "broker": false,
+          "errorCode": "UPDATER_PROBE_FAILED"
+        },
+        "holdMutex": true
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "dismiss_component",
+          "operationId": "11111111-1111-4111-8111-111111111111"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "UPDATE_IN_PROGRESS",
+          "error": "A component worker is running."
+        }
+      ],
+      "after": {
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "updater",
+          "version": "1.2.3",
+          "status": "failed",
+          "updatedAt": {
+            "$now": -60
+          },
+          "install": false,
+          "broker": false,
+          "errorCode": "UPDATER_PROBE_FAILED"
+        },
+        "dataFiles": [
+          "components/operation.json",
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "apply",
+      "about": "A correctly signed apply is refused with the wait code.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "holdMutex": true
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "22222222-2222-4222-8222-222222222222",
+          "metadataText": {
+            "$file": "inputs/update.json"
+          },
+          "signature": {
+            "$file": "inputs/update.json.sig",
+            "$trim": true
+          }
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "UPDATE_IN_PROGRESS",
+          "error": "Another update operation is already running."
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "apply-component",
+      "about": "apply_component is refused with the wait code before the catalog is checked.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "holdMutex": true
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply_component",
+          "componentId": "updater",
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "metadataText": {
+            "$file": "inputs/components.json"
+          },
+          "signature": {
+            "$file": "inputs/components.json.sig"
+          }
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "UPDATE_IN_PROGRESS",
+          "error": "Another update is running."
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    }
+  ]
+}

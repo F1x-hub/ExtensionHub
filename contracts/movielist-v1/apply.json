@@ -1,0 +1,1581 @@
+{
+  "contract": "movielist-v1",
+  "recordedFrom": {
+    "hubVersion": "1.2.2",
+    "executable": "MovieListUpdater.exe"
+  },
+  "group": "apply",
+  "about": "apply: every answer short of starting an executor. The signed-* cases send update.json of MovieList 1.6.1 to a folder that already holds 1.6.1 or newer, so a request that passes all checks ends in UPDATE_NOT_NEWER.",
+  "cases": [
+    {
+      "name": "signed-not-newer",
+      "about": "The release is the installed version.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "22222222-2222-4222-8222-222222222222",
+          "metadataText": {
+            "$file": "inputs/update.json"
+          },
+          "signature": {
+            "$file": "inputs/update.json.sig",
+            "$trim": true
+          }
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "UPDATE_NOT_NEWER",
+          "error": "The release is not newer than the installed version."
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "signed-folder-newer",
+      "about": "The folder holds a newer version than the release.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "22222222-2222-4222-8222-222222222222",
+          "metadataText": {
+            "$file": "inputs/update.json"
+          },
+          "signature": {
+            "$file": "inputs/update.json.sig",
+            "$trim": true
+          }
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "UPDATE_NOT_NEWER",
+          "error": "The release is not newer than the installed version."
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "signed-text-changed",
+      "about": "One byte added to the signed metadata.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "22222222-2222-4222-8222-222222222222",
+          "metadataText": {
+            "$file": "inputs/update.json",
+            "$append": " "
+          },
+          "signature": {
+            "$file": "inputs/update.json.sig",
+            "$trim": true
+          }
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "UPDATE_SIGNATURE_INVALID",
+          "error": "The release metadata signature is invalid."
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "signed-journal-downloading",
+      "about": "Another extension update is running.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "downloading",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "22222222-2222-4222-8222-222222222222",
+          "metadataText": {
+            "$file": "inputs/update.json"
+          },
+          "signature": {
+            "$file": "inputs/update.json.sig",
+            "$trim": true
+          }
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "UPDATE_IN_PROGRESS",
+          "error": "Another update operation is already running."
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "downloading",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "signed-journal-awaiting-confirmation",
+      "about": "The previous update still waits for confirmation.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "22222222-2222-4222-8222-222222222222",
+          "metadataText": {
+            "$file": "inputs/update.json"
+          },
+          "signature": {
+            "$file": "inputs/update.json.sig",
+            "$trim": true
+          }
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "UPDATE_IN_PROGRESS",
+          "error": "Another update operation is already running."
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "signed-journal-recovery-required",
+      "about": "The previous update needs recovery: the answer carries the journal message.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "recovery_required",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false,
+          "errorCode": "RECOVERY_REQUIRED",
+          "errorMessage": "Access to the path is denied."
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "22222222-2222-4222-8222-222222222222",
+          "metadataText": {
+            "$file": "inputs/update.json"
+          },
+          "signature": {
+            "$file": "inputs/update.json.sig",
+            "$trim": true
+          }
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "RECOVERY_REQUIRED",
+          "error": "Access to the path is denied."
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "recovery_required",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false,
+          "errorCode": "RECOVERY_REQUIRED",
+          "errorMessage": "Access to the path is denied."
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "signed-journal-recovery-required-without-message",
+      "about": "The same without a message in the journal.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "recovery_required",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false,
+          "errorCode": "RECOVERY_REQUIRED"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "22222222-2222-4222-8222-222222222222",
+          "metadataText": {
+            "$file": "inputs/update.json"
+          },
+          "signature": {
+            "$file": "inputs/update.json.sig",
+            "$trim": true
+          }
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "RECOVERY_REQUIRED",
+          "error": "The previous update requires recovery before another update can start."
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "recovery_required",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false,
+          "errorCode": "RECOVERY_REQUIRED"
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "signed-cleanup-pending-blocked",
+      "about": "The recovery copy of the previous update cannot be deleted (a read-only file).",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "failed",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": true,
+          "errorCode": "EXECUTION_FAILED",
+          "errorMessage": "The update archive could not be downloaded.",
+          "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111"
+        },
+        "files": {
+          "<EXT_PARENT>/.movielist-updater/recovery/11111111-1111-4111-8111-111111111111/manifest.json": {
+            "manifest_version": 3,
+            "name": "MovieList",
+            "version": "1.6.0",
+            "key": "<KEY>"
+          }
+        },
+        "readOnly": [
+          "<EXT_PARENT>/.movielist-updater/recovery/11111111-1111-4111-8111-111111111111/manifest.json"
+        ]
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "22222222-2222-4222-8222-222222222222",
+          "metadataText": {
+            "$file": "inputs/update.json"
+          },
+          "signature": {
+            "$file": "inputs/update.json.sig",
+            "$trim": true
+          }
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "CLEANUP_PENDING",
+          "error": "The previous update is still cleaning up temporary files."
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "failed",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "errorCode": "EXECUTION_FAILED",
+          "errorMessage": "The update archive could not be downloaded.",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": "<now>",
+          "executorPid": 0,
+          "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+          "cleanupPending": true
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": [
+          "recovery/11111111-1111-4111-8111-111111111111/manifest.json"
+        ]
+      }
+    },
+    {
+      "name": "signed-cleanup-pending-cleared",
+      "about": "The pending cleanup succeeds now, so the request goes on.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "failed",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": true,
+          "errorCode": "EXECUTION_FAILED",
+          "errorMessage": "The update archive could not be downloaded.",
+          "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111"
+        },
+        "files": {
+          "<EXT_PARENT>/.movielist-updater/recovery/11111111-1111-4111-8111-111111111111/manifest.json": {
+            "manifest_version": 3,
+            "name": "MovieList",
+            "version": "1.6.1",
+            "key": "<KEY>"
+          },
+          "<EXT_PARENT>/.movielist-updater/staging/11111111-1111-4111-8111-111111111111/extracted/manifest.json": {
+            "manifest_version": 3,
+            "name": "MovieList",
+            "version": "1.6.2",
+            "key": "<KEY>"
+          },
+          "<DATA>/operation-11111111-1111-4111-8111-111111111111.json": "{}"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "22222222-2222-4222-8222-222222222222",
+          "metadataText": {
+            "$file": "inputs/update.json"
+          },
+          "signature": {
+            "$file": "inputs/update.json.sig",
+            "$trim": true
+          }
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "UPDATE_NOT_NEWER",
+          "error": "The release is not newer than the installed version."
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "failed",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "errorCode": "EXECUTION_FAILED",
+          "errorMessage": "The update archive could not be downloaded.",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": "<now>",
+          "executorPid": 0,
+          "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": [
+          "recovery/",
+          "staging/"
+        ]
+      }
+    },
+    {
+      "name": "signed-journal-stale-downloading",
+      "about": "A stale update is rolled back first, then the request goes on.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "downloading",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -3630
+          },
+          "lastProgressAt": {
+            "$now": -3600
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "22222222-2222-4222-8222-222222222222",
+          "metadataText": {
+            "$file": "inputs/update.json"
+          },
+          "signature": {
+            "$file": "inputs/update.json.sig",
+            "$trim": true
+          }
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "UPDATE_NOT_NEWER",
+          "error": "The release is not newer than the installed version."
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "failed",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "errorCode": "RECOVERED_AFTER_INTERRUPTION",
+          "errorMessage": "The interrupted update was rolled back.",
+          "startedAt": {
+            "$now": -3630
+          },
+          "lastProgressAt": "<now>",
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "signed-confirmation-expired",
+      "about": "An expired confirmation is closed first, then the request goes on.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90030
+          },
+          "lastProgressAt": {
+            "$now": -90000
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "22222222-2222-4222-8222-222222222222",
+          "metadataText": {
+            "$file": "inputs/update.json"
+          },
+          "signature": {
+            "$file": "inputs/update.json.sig",
+            "$trim": true
+          }
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "UPDATE_NOT_NEWER",
+          "error": "The release is not newer than the installed version."
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "failed",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "errorCode": "CONFIRMATION_EXPIRED",
+          "errorMessage": "The installed version was never confirmed by the browser.",
+          "startedAt": {
+            "$now": -90030
+          },
+          "lastProgressAt": "<now>",
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "operation-id-invalid",
+      "about": "operationId is not a GUID.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "x",
+          "metadataText": "{\"schemaVersion\":1,\"extensionId\":\"<EXTENSION_ID>\",\"version\":\"1.6.2\",\"assetName\":\"MovieList-extension-1.6.2.zip\",\"assetUrl\":\"https://github.com/F1x-hub/MovieListExtension/releases/download/v1.6.2/MovieList-extension-1.6.2.zip\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size\":1000,\"minUpdaterVersion\":\"1.1.4\",\"publishedAt\":\"2026-12-01T00:00:00.000Z\"}",
+          "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "UPDATE_REQUEST_INVALID",
+          "error": "The update request is incomplete."
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "text-missing",
+      "about": "No metadataText field.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "UPDATE_REQUEST_INVALID",
+          "error": "The update request is incomplete."
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "signature-missing",
+      "about": "No signature field.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "metadataText": "{\"schemaVersion\":1,\"extensionId\":\"<EXTENSION_ID>\",\"version\":\"1.6.2\",\"assetName\":\"MovieList-extension-1.6.2.zip\",\"assetUrl\":\"https://github.com/F1x-hub/MovieListExtension/releases/download/v1.6.2/MovieList-extension-1.6.2.zip\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size\":1000,\"minUpdaterVersion\":\"1.1.4\",\"publishedAt\":\"2026-12-01T00:00:00.000Z\"}"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "UPDATE_REQUEST_INVALID",
+          "error": "The update request is incomplete."
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "text-not-json",
+      "about": "metadataText is not JSON: the generic request error, not RELEASE_METADATA_INVALID.",
+      "volatile": [
+        "responses.0.error"
+      ],
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "metadataText": "not json",
+          "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "HOST_REQUEST_FAILED",
+          "error": "'not json' is an invalid JSON literal. Expected the literal 'null'. Path: $ | LineNumber: 0 | BytePositionInLine: 1."
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "text-null",
+      "about": "metadataText is the JSON null.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "metadataText": "null",
+          "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "RELEASE_METADATA_INVALID",
+          "error": "Release metadata is empty."
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "metadata-for-another-extension",
+      "about": "extensionId in the metadata is not the connected extension.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "metadataText": "{\"schemaVersion\":1,\"extensionId\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"version\":\"1.6.2\",\"assetName\":\"MovieList-extension-1.6.2.zip\",\"assetUrl\":\"https://github.com/F1x-hub/MovieListExtension/releases/download/v1.6.2/MovieList-extension-1.6.2.zip\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size\":1000,\"minUpdaterVersion\":\"1.1.4\",\"publishedAt\":\"2026-12-01T00:00:00.000Z\"}",
+          "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "RELEASE_METADATA_INVALID",
+          "error": "Release metadata failed validation."
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "metadata-asset-from-another-place",
+      "about": "assetUrl is not the release asset of this version.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "metadataText": "{\"schemaVersion\":1,\"extensionId\":\"<EXTENSION_ID>\",\"version\":\"1.6.2\",\"assetName\":\"MovieList-extension-1.6.2.zip\",\"assetUrl\":\"https://example.com/MovieList-extension-1.6.2.zip\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size\":1000,\"minUpdaterVersion\":\"1.1.4\",\"publishedAt\":\"2026-12-01T00:00:00.000Z\"}",
+          "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "RELEASE_METADATA_INVALID",
+          "error": "Release metadata failed validation."
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "metadata-needs-newer-updater",
+      "about": "minUpdaterVersion is above this hub.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "metadataText": "{\"schemaVersion\":1,\"extensionId\":\"<EXTENSION_ID>\",\"version\":\"1.6.2\",\"assetName\":\"MovieList-extension-1.6.2.zip\",\"assetUrl\":\"https://github.com/F1x-hub/MovieListExtension/releases/download/v1.6.2/MovieList-extension-1.6.2.zip\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size\":1000,\"minUpdaterVersion\":\"9.9.9\",\"publishedAt\":\"2026-12-01T00:00:00.000Z\"}",
+          "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "RELEASE_METADATA_INVALID",
+          "error": "This update requires updater 9.9.9 or newer."
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "signature-wrong",
+      "about": "Well-formed metadata whose signature does not verify.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "metadataText": "{\"schemaVersion\":1,\"extensionId\":\"<EXTENSION_ID>\",\"version\":\"1.6.2\",\"assetName\":\"MovieList-extension-1.6.2.zip\",\"assetUrl\":\"https://github.com/F1x-hub/MovieListExtension/releases/download/v1.6.2/MovieList-extension-1.6.2.zip\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size\":1000,\"minUpdaterVersion\":\"1.1.4\",\"publishedAt\":\"2026-12-01T00:00:00.000Z\"}",
+          "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "UPDATE_SIGNATURE_INVALID",
+          "error": "The release metadata signature is invalid."
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "component-running",
+      "about": "A running component worker blocks the extension before anything is checked.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "updater",
+          "version": "1.2.3",
+          "status": "downloading",
+          "updatedAt": {
+            "$now": -60
+          },
+          "install": false,
+          "broker": false
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "22222222-2222-4222-8222-222222222222",
+          "metadataText": "{\"schemaVersion\":1,\"extensionId\":\"<EXTENSION_ID>\",\"version\":\"1.6.2\",\"assetName\":\"MovieList-extension-1.6.2.zip\",\"assetUrl\":\"https://github.com/F1x-hub/MovieListExtension/releases/download/v1.6.2/MovieList-extension-1.6.2.zip\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size\":1000,\"minUpdaterVersion\":\"1.1.4\",\"publishedAt\":\"2026-12-01T00:00:00.000Z\"}",
+          "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "UPDATE_IN_PROGRESS",
+          "error": "A component update is already running."
+        }
+      ],
+      "after": {
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "updater",
+          "version": "1.2.3",
+          "status": "downloading",
+          "updatedAt": {
+            "$now": -60
+          },
+          "install": false,
+          "broker": false
+        },
+        "dataFiles": [
+          "components/operation.json",
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "component-recovery-required",
+      "about": "A component waiting for recovery does not block the extension.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "updater",
+          "version": "1.2.3",
+          "status": "recovery_required",
+          "updatedAt": {
+            "$now": -60
+          },
+          "install": false,
+          "broker": false,
+          "errorCode": "UPDATER_RECOVERY_REQUIRED"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "apply",
+          "operationId": "22222222-2222-4222-8222-222222222222",
+          "metadataText": "{\"schemaVersion\":1,\"extensionId\":\"<EXTENSION_ID>\",\"version\":\"1.6.2\",\"assetName\":\"MovieList-extension-1.6.2.zip\",\"assetUrl\":\"https://github.com/F1x-hub/MovieListExtension/releases/download/v1.6.2/MovieList-extension-1.6.2.zip\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size\":1000,\"minUpdaterVersion\":\"1.1.4\",\"publishedAt\":\"2026-12-01T00:00:00.000Z\"}",
+          "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "UPDATE_SIGNATURE_INVALID",
+          "error": "The release metadata signature is invalid."
+        }
+      ],
+      "after": {
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "updater",
+          "version": "1.2.3",
+          "status": "recovery_required",
+          "updatedAt": {
+            "$now": -60
+          },
+          "install": false,
+          "broker": false,
+          "errorCode": "UPDATER_RECOVERY_REQUIRED"
+        },
+        "dataFiles": [
+          "components/operation.json",
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    }
+  ]
+}

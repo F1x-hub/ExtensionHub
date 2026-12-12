@@ -1,0 +1,3355 @@
+{
+  "contract": "movielist-v1",
+  "recordedFrom": {
+    "hubVersion": "1.2.2",
+    "executable": "MovieListUpdater.exe"
+  },
+  "group": "status",
+  "about": "status for every state of the extension journal and the component journal. status is not read-only: it expires confirmations, rolls back interrupted updates, retries cleanup and prunes old inputs.",
+  "cases": [
+    {
+      "name": "no-journal",
+      "about": "Connected, nothing ever updated.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          }
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "extension-folder-missing",
+      "about": "The connected folder was deleted or moved.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": false,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": false,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          }
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": null,
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "manifest-missing",
+      "about": "The folder exists without manifest.json.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": null
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": false,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          }
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": null,
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "manifest-key-of-another-extension",
+      "about": "The manifest key gives another extension id.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "AAAA"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": false,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          }
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "AAAA"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "manifest-without-key",
+      "about": "The manifest has no key.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": false,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          }
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "manifest-version-not-stable",
+      "about": "A version that is not N.N.N or N.N.N.N.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": false,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          }
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "journal-succeeded",
+      "about": "The last update was confirmed.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "succeeded",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -7200
+          },
+          "lastProgressAt": {
+            "$now": -7190
+          },
+          "executorPid": 0,
+          "cleanupPending": false,
+          "executorStartedAt": {
+            "$now": -7200
+          },
+          "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+          "confirmedAt": {
+            "$now": -7190
+          }
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.2",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.2"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "operation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "status": "succeeded",
+            "version": "1.6.2",
+            "installPath": "<EXT>",
+            "startedAt": {
+              "$now": -7200
+            },
+            "lastProgressAt": {
+              "$now": -7190
+            },
+            "executorPid": 0,
+            "executorStartedAt": {
+              "$now": -7200
+            },
+            "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+            "confirmedAt": {
+              "$now": -7190
+            },
+            "cleanupPending": false
+          }
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "succeeded",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -7200
+          },
+          "lastProgressAt": {
+            "$now": -7190
+          },
+          "executorPid": 0,
+          "cleanupPending": false,
+          "executorStartedAt": {
+            "$now": -7200
+          },
+          "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+          "confirmedAt": {
+            "$now": -7190
+          }
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "journal-failed",
+      "about": "The last update failed and was cleaned up.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "failed",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false,
+          "errorCode": "EXECUTION_FAILED",
+          "errorMessage": "The update archive could not be downloaded."
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "operation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "status": "failed",
+            "version": "1.6.2",
+            "installPath": "<EXT>",
+            "errorCode": "EXECUTION_FAILED",
+            "errorMessage": "The update archive could not be downloaded.",
+            "startedAt": {
+              "$now": -90
+            },
+            "lastProgressAt": {
+              "$now": -60
+            },
+            "executorPid": 0,
+            "cleanupPending": false
+          }
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "failed",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false,
+          "errorCode": "EXECUTION_FAILED",
+          "errorMessage": "The update archive could not be downloaded."
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "journal-failed-cleanup-pending",
+      "about": "status retries the cleanup of a finished update.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "failed",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": true,
+          "errorCode": "EXECUTION_FAILED",
+          "errorMessage": "The update archive could not be downloaded.",
+          "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111"
+        },
+        "files": {
+          "<EXT_PARENT>/.movielist-updater/recovery/11111111-1111-4111-8111-111111111111/manifest.json": {
+            "manifest_version": 3,
+            "name": "MovieList",
+            "version": "1.6.1",
+            "key": "<KEY>"
+          },
+          "<EXT_PARENT>/.movielist-updater/staging/11111111-1111-4111-8111-111111111111/extracted/manifest.json": {
+            "manifest_version": 3,
+            "name": "MovieList",
+            "version": "1.6.2",
+            "key": "<KEY>"
+          },
+          "<DATA>/operation-11111111-1111-4111-8111-111111111111.json": "{}"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "operation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "status": "failed",
+            "version": "1.6.2",
+            "installPath": "<EXT>",
+            "errorCode": "EXECUTION_FAILED",
+            "errorMessage": "The update archive could not be downloaded.",
+            "startedAt": {
+              "$now": -90
+            },
+            "lastProgressAt": "<now>",
+            "executorPid": 0,
+            "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+            "cleanupPending": false
+          }
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "failed",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "errorCode": "EXECUTION_FAILED",
+          "errorMessage": "The update archive could not be downloaded.",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": "<now>",
+          "executorPid": 0,
+          "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": [
+          "recovery/",
+          "staging/"
+        ]
+      }
+    },
+    {
+      "name": "journal-queued",
+      "about": "An update that just started.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "queued",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "operation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "status": "queued",
+            "version": "1.6.2",
+            "installPath": "<EXT>",
+            "startedAt": {
+              "$now": -90
+            },
+            "lastProgressAt": {
+              "$now": -60
+            },
+            "executorPid": 0,
+            "cleanupPending": false
+          }
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "queued",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "journal-downloading",
+      "about": "An update that is downloading.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "downloading",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "operation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "status": "downloading",
+            "version": "1.6.2",
+            "installPath": "<EXT>",
+            "startedAt": {
+              "$now": -90
+            },
+            "lastProgressAt": {
+              "$now": -60
+            },
+            "executorPid": 0,
+            "cleanupPending": false
+          }
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "downloading",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "journal-replacing",
+      "about": "An update that is replacing the folder.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "replacing",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false,
+          "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "operation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "status": "replacing",
+            "version": "1.6.2",
+            "installPath": "<EXT>",
+            "startedAt": {
+              "$now": -90
+            },
+            "lastProgressAt": {
+              "$now": -60
+            },
+            "executorPid": 0,
+            "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+            "cleanupPending": false
+          }
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "replacing",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false,
+          "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111"
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "journal-awaiting-confirmation",
+      "about": "The folder is replaced, the browser has not confirmed yet.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false,
+          "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111"
+        },
+        "files": {
+          "<EXT_PARENT>/.movielist-updater/recovery/11111111-1111-4111-8111-111111111111/manifest.json": {
+            "manifest_version": 3,
+            "name": "MovieList",
+            "version": "1.6.1",
+            "key": "<KEY>"
+          },
+          "<EXT_PARENT>/.movielist-updater/staging/11111111-1111-4111-8111-111111111111/extracted/manifest.json": {
+            "manifest_version": 3,
+            "name": "MovieList",
+            "version": "1.6.2",
+            "key": "<KEY>"
+          },
+          "<DATA>/operation-11111111-1111-4111-8111-111111111111.json": "{}"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.2",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.2"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "operation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "status": "awaiting_confirmation",
+            "version": "1.6.2",
+            "installPath": "<EXT>",
+            "startedAt": {
+              "$now": -90
+            },
+            "lastProgressAt": {
+              "$now": -60
+            },
+            "executorPid": 0,
+            "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+            "cleanupPending": false
+          }
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false,
+          "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111"
+        },
+        "dataFiles": [
+          "install.json",
+          "operation-11111111-1111-4111-8111-111111111111.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "updaterFolder": [
+          "recovery/11111111-1111-4111-8111-111111111111/manifest.json",
+          "staging/11111111-1111-4111-8111-111111111111/extracted/manifest.json"
+        ]
+      }
+    },
+    {
+      "name": "journal-awaiting-confirmation-expired",
+      "about": "No confirmation for more than 24 hours: status closes the update as failed.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90030
+          },
+          "lastProgressAt": {
+            "$now": -90000
+          },
+          "executorPid": 0,
+          "cleanupPending": false,
+          "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111"
+        },
+        "files": {
+          "<EXT_PARENT>/.movielist-updater/recovery/11111111-1111-4111-8111-111111111111/manifest.json": {
+            "manifest_version": 3,
+            "name": "MovieList",
+            "version": "1.6.1",
+            "key": "<KEY>"
+          },
+          "<EXT_PARENT>/.movielist-updater/staging/11111111-1111-4111-8111-111111111111/extracted/manifest.json": {
+            "manifest_version": 3,
+            "name": "MovieList",
+            "version": "1.6.2",
+            "key": "<KEY>"
+          },
+          "<DATA>/operation-11111111-1111-4111-8111-111111111111.json": "{}"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.2",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.2"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "operation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "status": "failed",
+            "version": "1.6.2",
+            "installPath": "<EXT>",
+            "errorCode": "CONFIRMATION_EXPIRED",
+            "errorMessage": "The installed version was never confirmed by the browser.",
+            "startedAt": {
+              "$now": -90030
+            },
+            "lastProgressAt": "<now>",
+            "executorPid": 0,
+            "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+            "cleanupPending": false
+          }
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "failed",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "errorCode": "CONFIRMATION_EXPIRED",
+          "errorMessage": "The installed version was never confirmed by the browser.",
+          "startedAt": {
+            "$now": -90030
+          },
+          "lastProgressAt": "<now>",
+          "executorPid": 0,
+          "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "updaterFolder": [
+          "recovery/",
+          "staging/"
+        ]
+      }
+    },
+    {
+      "name": "journal-stale-downloading",
+      "about": "No progress for more than 15 minutes and the executor is gone: status rolls the update back.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "downloading",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -3630
+          },
+          "lastProgressAt": {
+            "$now": -3600
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "operation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "status": "failed",
+            "version": "1.6.2",
+            "installPath": "<EXT>",
+            "errorCode": "RECOVERED_AFTER_INTERRUPTION",
+            "errorMessage": "The interrupted update was rolled back.",
+            "startedAt": {
+              "$now": -3630
+            },
+            "lastProgressAt": "<now>",
+            "executorPid": 0,
+            "cleanupPending": false
+          }
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "failed",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "errorCode": "RECOVERED_AFTER_INTERRUPTION",
+          "errorMessage": "The interrupted update was rolled back.",
+          "startedAt": {
+            "$now": -3630
+          },
+          "lastProgressAt": "<now>",
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "journal-stale-replacing-new-version-on-disk",
+      "about": "Interrupted after the folder was replaced: status moves it to awaiting_confirmation.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "replacing",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -3630
+          },
+          "lastProgressAt": {
+            "$now": -3600
+          },
+          "executorPid": 0,
+          "cleanupPending": false,
+          "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.2",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.2"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "operation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "status": "awaiting_confirmation",
+            "version": "1.6.2",
+            "installPath": "<EXT>",
+            "startedAt": {
+              "$now": -3630
+            },
+            "lastProgressAt": "<now>",
+            "executorPid": 0,
+            "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+            "cleanupPending": false
+          }
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -3630
+          },
+          "lastProgressAt": "<now>",
+          "executorPid": 0,
+          "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "journal-stale-replacing-with-recovery-copy",
+      "about": "Interrupted mid-replace: status restores the recovery copy.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": null,
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "replacing",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -3630
+          },
+          "lastProgressAt": {
+            "$now": -3600
+          },
+          "executorPid": 0,
+          "cleanupPending": false,
+          "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111"
+        },
+        "files": {
+          "<EXT_PARENT>/.movielist-updater/recovery/11111111-1111-4111-8111-111111111111/manifest.json": {
+            "manifest_version": 3,
+            "name": "MovieList",
+            "version": "1.6.1",
+            "key": "<KEY>"
+          },
+          "<EXT_PARENT>/.movielist-updater/staging/11111111-1111-4111-8111-111111111111/extracted/manifest.json": {
+            "manifest_version": 3,
+            "name": "MovieList",
+            "version": "1.6.2",
+            "key": "<KEY>"
+          },
+          "<DATA>/operation-11111111-1111-4111-8111-111111111111.json": "{}",
+          "<EXT>/half-written.js": "// partial"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "operation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "status": "failed",
+            "version": "1.6.2",
+            "installPath": "<EXT>",
+            "errorCode": "RECOVERED_AFTER_INTERRUPTION",
+            "errorMessage": "The interrupted update was rolled back.",
+            "startedAt": {
+              "$now": -3630
+            },
+            "lastProgressAt": "<now>",
+            "executorPid": 0,
+            "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+            "cleanupPending": false
+          }
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "failed",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "errorCode": "RECOVERED_AFTER_INTERRUPTION",
+          "errorMessage": "The interrupted update was rolled back.",
+          "startedAt": {
+            "$now": -3630
+          },
+          "lastProgressAt": "<now>",
+          "executorPid": 0,
+          "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": [
+          "recovery/",
+          "staging/"
+        ]
+      }
+    },
+    {
+      "name": "journal-stale-but-executor-alive",
+      "about": "Old timestamps but the executor process exists: status leaves the update alone.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "downloading",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -3630
+          },
+          "lastProgressAt": {
+            "$now": -3600
+          },
+          "executorPid": {
+            "$pid": "live"
+          },
+          "cleanupPending": false
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "operation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "status": "downloading",
+            "version": "1.6.2",
+            "installPath": "<EXT>",
+            "startedAt": {
+              "$now": -3630
+            },
+            "lastProgressAt": {
+              "$now": -3600
+            },
+            "executorPid": {
+              "$pid": "live"
+            },
+            "cleanupPending": false
+          }
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "downloading",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -3630
+          },
+          "lastProgressAt": {
+            "$now": -3600
+          },
+          "executorPid": {
+            "$pid": "live"
+          },
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "journal-recovery-required-folder-present",
+      "about": "recovery_required with the folder in place and no recovery copy: status closes it as failed.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "recovery_required",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false,
+          "errorCode": "RECOVERY_REQUIRED",
+          "errorMessage": "The extension folder is missing and no recovery copy is available."
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "operation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "status": "failed",
+            "version": "1.6.2",
+            "installPath": "<EXT>",
+            "errorCode": "RECOVERED_AFTER_INTERRUPTION",
+            "errorMessage": "The interrupted update was rolled back.",
+            "startedAt": {
+              "$now": -90
+            },
+            "lastProgressAt": "<now>",
+            "executorPid": 0,
+            "cleanupPending": false
+          }
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "failed",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "errorCode": "RECOVERED_AFTER_INTERRUPTION",
+          "errorMessage": "The interrupted update was rolled back.",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": "<now>",
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "journal-recovery-required-new-version-on-disk",
+      "about": "recovery_required while the new version is on disk: status moves it to awaiting_confirmation.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "recovery_required",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false,
+          "errorCode": "RECOVERY_REQUIRED",
+          "errorMessage": "Access to the path is denied."
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.2",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.2"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "operation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "status": "awaiting_confirmation",
+            "version": "1.6.2",
+            "installPath": "<EXT>",
+            "startedAt": {
+              "$now": -90
+            },
+            "lastProgressAt": "<now>",
+            "executorPid": 0,
+            "cleanupPending": false
+          }
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": "<now>",
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "orphan-inputs-pruned",
+      "about": "status deletes operation-<guid>.json of other operations and nothing else.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "files": {
+          "<DATA>/operation-11111111-1111-4111-8111-111111111111.json": "{}",
+          "<DATA>/operation-22222222-2222-4222-8222-222222222222.json": "{}",
+          "<DATA>/operation-notes.json": "{}"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.2",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.2"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "operation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "status": "awaiting_confirmation",
+            "version": "1.6.2",
+            "installPath": "<EXT>",
+            "startedAt": {
+              "$now": -90
+            },
+            "lastProgressAt": {
+              "$now": -60
+            },
+            "executorPid": 0,
+            "cleanupPending": false
+          }
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "dataFiles": [
+          "install.json",
+          "operation-11111111-1111-4111-8111-111111111111.json",
+          "operation-notes.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "component-succeeded",
+      "about": "The last component update finished.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "mediaPlayerSuite",
+          "version": "0.1.9",
+          "status": "succeeded",
+          "updatedAt": {
+            "$now": -7200
+          },
+          "install": false,
+          "broker": true,
+          "wasRunning": true,
+          "brokerPhase": "succeeded"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "componentOperation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "componentId": "mediaPlayerSuite",
+            "version": "0.1.9",
+            "status": "succeeded",
+            "updatedAt": {
+              "$now": -7200
+            },
+            "wasRunning": true,
+            "install": false,
+            "broker": true,
+            "brokerPhase": "succeeded"
+          }
+        }
+      ],
+      "after": {
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "mediaPlayerSuite",
+          "version": "0.1.9",
+          "status": "succeeded",
+          "updatedAt": {
+            "$now": -7200
+          },
+          "install": false,
+          "broker": true,
+          "wasRunning": true,
+          "brokerPhase": "succeeded"
+        },
+        "dataFiles": [
+          "components/operation.json",
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "component-failed",
+      "about": "The last component update failed.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "updater",
+          "version": "1.2.3",
+          "status": "failed",
+          "updatedAt": {
+            "$now": -60
+          },
+          "install": false,
+          "broker": false,
+          "errorCode": "UPDATER_PROBE_FAILED"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "componentOperation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "componentId": "updater",
+            "version": "1.2.3",
+            "status": "failed",
+            "updatedAt": {
+              "$now": -60
+            },
+            "errorCode": "UPDATER_PROBE_FAILED",
+            "install": false,
+            "broker": false
+          }
+        }
+      ],
+      "after": {
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "updater",
+          "version": "1.2.3",
+          "status": "failed",
+          "updatedAt": {
+            "$now": -60
+          },
+          "install": false,
+          "broker": false,
+          "errorCode": "UPDATER_PROBE_FAILED"
+        },
+        "dataFiles": [
+          "components/operation.json",
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "component-dismissed",
+      "about": "A failed component update the user dismissed.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "updater",
+          "version": "1.2.3",
+          "status": "dismissed",
+          "updatedAt": {
+            "$now": -60
+          },
+          "install": false,
+          "broker": false,
+          "errorCode": "UPDATER_PROBE_FAILED",
+          "recoveryErrorCode": "UPDATER_PROBE_FAILED"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "componentOperation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "componentId": "updater",
+            "version": "1.2.3",
+            "status": "dismissed",
+            "updatedAt": {
+              "$now": -60
+            },
+            "errorCode": "UPDATER_PROBE_FAILED",
+            "recoveryErrorCode": "UPDATER_PROBE_FAILED",
+            "install": false,
+            "broker": false
+          }
+        }
+      ],
+      "after": {
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "updater",
+          "version": "1.2.3",
+          "status": "dismissed",
+          "updatedAt": {
+            "$now": -60
+          },
+          "install": false,
+          "broker": false,
+          "errorCode": "UPDATER_PROBE_FAILED",
+          "recoveryErrorCode": "UPDATER_PROBE_FAILED"
+        },
+        "dataFiles": [
+          "components/operation.json",
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "component-downloading",
+      "about": "A component worker is running.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "updater",
+          "version": "1.2.3",
+          "status": "downloading",
+          "updatedAt": {
+            "$now": -60
+          },
+          "install": false,
+          "broker": false,
+          "downloadedBytes": 1048576,
+          "totalBytes": 52053467
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "componentOperation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "componentId": "updater",
+            "version": "1.2.3",
+            "status": "downloading",
+            "updatedAt": {
+              "$now": -60
+            },
+            "install": false,
+            "broker": false,
+            "downloadedBytes": 1048576,
+            "totalBytes": 52053467
+          }
+        }
+      ],
+      "after": {
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "updater",
+          "version": "1.2.3",
+          "status": "downloading",
+          "updatedAt": {
+            "$now": -60
+          },
+          "install": false,
+          "broker": false,
+          "downloadedBytes": 1048576,
+          "totalBytes": 52053467
+        },
+        "dataFiles": [
+          "components/operation.json",
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "component-recovery-required",
+      "about": "A component waits for a user decision.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "updater",
+          "version": "1.2.3",
+          "status": "recovery_required",
+          "updatedAt": {
+            "$now": -60
+          },
+          "install": false,
+          "broker": false,
+          "errorCode": "UPDATER_RECOVERY_REQUIRED"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "componentOperation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "componentId": "updater",
+            "version": "1.2.3",
+            "status": "recovery_required",
+            "updatedAt": {
+              "$now": -60
+            },
+            "errorCode": "UPDATER_RECOVERY_REQUIRED",
+            "install": false,
+            "broker": false
+          }
+        }
+      ],
+      "after": {
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "updater",
+          "version": "1.2.3",
+          "status": "recovery_required",
+          "updatedAt": {
+            "$now": -60
+          },
+          "install": false,
+          "broker": false,
+          "errorCode": "UPDATER_RECOVERY_REQUIRED"
+        },
+        "dataFiles": [
+          "components/operation.json",
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "component-stale-without-work-folder",
+      "about": "A component update stopped long ago and its work folder is gone.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "updater",
+          "version": "1.2.3",
+          "status": "downloading",
+          "updatedAt": {
+            "$now": -3600
+          },
+          "install": false,
+          "broker": false
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "componentOperation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "componentId": "updater",
+            "version": "1.2.3",
+            "status": "recovery_required",
+            "updatedAt": "<now>",
+            "errorCode": "COMPONENT_RECOVERY_REQUIRED",
+            "install": false,
+            "broker": false
+          }
+        }
+      ],
+      "after": {
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "updater",
+          "version": "1.2.3",
+          "status": "recovery_required",
+          "updatedAt": "<now>",
+          "errorCode": "COMPONENT_RECOVERY_REQUIRED",
+          "install": false,
+          "broker": false
+        },
+        "dataFiles": [
+          "components/operation.json",
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "component-stale-without-worker",
+      "about": "A component update stopped long ago and its work folder has no worker.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "updater",
+          "version": "1.2.3",
+          "status": "downloading",
+          "updatedAt": {
+            "$now": -3600
+          },
+          "install": false,
+          "broker": false
+        },
+        "files": {
+          "<DATA>/components/11111111-1111-4111-8111-111111111111/input.json": "{}"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "componentOperation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "componentId": "updater",
+            "version": "1.2.3",
+            "status": "recovery_required",
+            "updatedAt": "<now>",
+            "errorCode": "COMPONENT_WORKER_MISSING",
+            "install": false,
+            "broker": false
+          }
+        }
+      ],
+      "after": {
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "updater",
+          "version": "1.2.3",
+          "status": "recovery_required",
+          "updatedAt": "<now>",
+          "errorCode": "COMPONENT_WORKER_MISSING",
+          "install": false,
+          "broker": false
+        },
+        "dataFiles": [
+          "components/11111111-1111-4111-8111-111111111111/input.json",
+          "components/11111111-1111-4111-8111-111111111111/operation.json",
+          "components/operation.json",
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "component-suite-recovery-required-stale",
+      "about": "A Suite repair waits for the user: status asks the Suite broker and leaves the journal alone.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "mediaPlayerSuite",
+          "version": "0.1.9",
+          "status": "recovery_required",
+          "updatedAt": {
+            "$now": -3600
+          },
+          "install": false,
+          "broker": true,
+          "errorCode": "SUITE_RECOVERY_REQUIRED"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "componentOperation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "componentId": "mediaPlayerSuite",
+            "version": "0.1.9",
+            "status": "recovery_required",
+            "updatedAt": {
+              "$now": -3600
+            },
+            "errorCode": "SUITE_RECOVERY_REQUIRED",
+            "install": false,
+            "broker": true
+          }
+        }
+      ],
+      "after": {
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "mediaPlayerSuite",
+          "version": "0.1.9",
+          "status": "recovery_required",
+          "updatedAt": {
+            "$now": -3600
+          },
+          "install": false,
+          "broker": true,
+          "errorCode": "SUITE_RECOVERY_REQUIRED"
+        },
+        "dataFiles": [
+          "components/operation.json",
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "both-journals",
+      "about": "An extension update awaiting confirmation and a finished component update.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "updater",
+          "version": "1.2.3",
+          "status": "succeeded",
+          "updatedAt": {
+            "$now": -7200
+          },
+          "install": false,
+          "broker": false
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.2",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.2"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          },
+          "componentOperation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "componentId": "updater",
+            "version": "1.2.3",
+            "status": "succeeded",
+            "updatedAt": {
+              "$now": -7200
+            },
+            "install": false,
+            "broker": false
+          },
+          "operation": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "status": "awaiting_confirmation",
+            "version": "1.6.2",
+            "installPath": "<EXT>",
+            "startedAt": {
+              "$now": -90
+            },
+            "lastProgressAt": {
+              "$now": -60
+            },
+            "executorPid": 0,
+            "cleanupPending": false
+          }
+        }
+      ],
+      "after": {
+        "journal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "status": "awaiting_confirmation",
+          "version": "1.6.2",
+          "installPath": "<EXT>",
+          "startedAt": {
+            "$now": -90
+          },
+          "lastProgressAt": {
+            "$now": -60
+          },
+          "executorPid": 0,
+          "cleanupPending": false
+        },
+        "componentJournal": {
+          "operationId": "11111111-1111-4111-8111-111111111111",
+          "componentId": "updater",
+          "version": "1.2.3",
+          "status": "succeeded",
+          "updatedAt": {
+            "$now": -7200
+          },
+          "install": false,
+          "broker": false
+        },
+        "dataFiles": [
+          "components/operation.json",
+          "install.json",
+          "operation.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.2",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    }
+  ]
+}

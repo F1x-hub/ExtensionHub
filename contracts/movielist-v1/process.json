@@ -1,0 +1,541 @@
+{
+  "contract": "movielist-v1",
+  "recordedFrom": {
+    "hubVersion": "1.2.2",
+    "executable": "MovieListUpdater.exe"
+  },
+  "group": "process",
+  "about": "How the executable starts as a native-messaging host: caller origin, framing, exit codes.",
+  "cases": [
+    {
+      "name": "probe",
+      "about": "Self-update probe: one JSON object on stdout, no framing.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "--component-probe"
+      ],
+      "requests": [],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "productId": "movielist",
+          "componentId": "updater",
+          "version": "1.2.2",
+          "protocolVersion": 1,
+          "componentProtocolVersion": 1
+        }
+      ]
+    },
+    {
+      "name": "no-install-json",
+      "about": "The hub was never connected to a folder.",
+      "setup": {
+        "install": null,
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 1,
+      "stderr": "Native host caller origin was not recognized.",
+      "responses": [],
+      "after": {
+        "dataFiles": [],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "install-json-unreadable",
+      "about": "install.json is not JSON.",
+      "setup": {
+        "install": "{not json",
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 1,
+      "stderr": "Native host caller origin was not recognized.",
+      "responses": [],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "origin-of-another-extension",
+      "about": "The caller is not the connected extension.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 1,
+      "stderr": "Native host caller origin was not recognized.",
+      "responses": [],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "origin-missing",
+      "about": "No chrome-extension:// argument.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 1,
+      "stderr": "Native host caller origin was not recognized.",
+      "responses": [],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "origin-without-slash-uppercase-scheme",
+      "about": "The origin is compared without the trailing slash and without case.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "CHROME-EXTENSION://<EXTENSION_ID>"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          }
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "empty-stdin",
+      "about": "The browser closed the port before sending anything.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "two-requests-one-process",
+      "about": "The host answers every frame until stdin closes.",
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "status"
+        },
+        {
+          "protocolVersion": 1,
+          "extensionId": "<EXTENSION_ID>",
+          "action": "nothing"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          }
+        },
+        {
+          "success": false,
+          "errorCode": "ACTION_UNSUPPORTED",
+          "error": "Unsupported updater action."
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "frame-not-json",
+      "about": "A frame that is not JSON gets an error answer and the host keeps reading.",
+      "volatile": [
+        "responses.0.error"
+      ],
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [],
+      "rawFrames": [
+        "{not json",
+        "{\"protocolVersion\":1,\"extensionId\":\"<EXTENSION_ID>\",\"action\":\"status\"}"
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "HOST_REQUEST_FAILED",
+          "error": "'n' is an invalid start of a property name. Expected a '\"'. LineNumber: 0 | BytePositionInLine: 1."
+        },
+        {
+          "success": true,
+          "configured": true,
+          "installPath": "<EXT>",
+          "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+          "extensionVersion": "1.6.1",
+          "updaterVersion": "1.2.2",
+          "componentCapabilities": {
+            "protocolVersion": 1,
+            "signedCatalog": true,
+            "updaterSelfUpdate": true,
+            "mediaPlayerSuite": true,
+            "mediaPlayerInstall": true,
+            "abandonConfirmation": true,
+            "dismissComponent": true
+          },
+          "components": {
+            "extension": {
+              "installed": true,
+              "version": "1.6.1"
+            },
+            "updater": {
+              "installed": true,
+              "version": "1.2.2"
+            },
+            "mediaPlayerSuite": "<machine>"
+          }
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    },
+    {
+      "name": "protocol-version-not-a-number",
+      "about": "A wrong JSON type is an error answer, not a crash.",
+      "volatile": [
+        "responses.0.error"
+      ],
+      "setup": {
+        "install": {
+          "extensionPath": "<EXT>",
+          "extensionId": "<EXTENSION_ID>",
+          "setupVersion": "1.2.2",
+          "hostVersion": "1.2.2"
+        },
+        "extensionFolder": true,
+        "manifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        }
+      },
+      "args": [
+        "<ORIGIN>/",
+        "--parent-window=0"
+      ],
+      "requests": [
+        {
+          "protocolVersion": "1",
+          "action": "status"
+        }
+      ],
+      "exitCode": 0,
+      "stderr": "",
+      "responses": [
+        {
+          "success": false,
+          "errorCode": "HOST_REQUEST_FAILED",
+          "error": "The requested operation requires an element of type 'Number', but the target element has type 'String'."
+        }
+      ],
+      "after": {
+        "dataFiles": [
+          "install.json"
+        ],
+        "extensionManifest": {
+          "manifest_version": 3,
+          "name": "MovieList",
+          "version": "1.6.1",
+          "key": "<KEY>"
+        },
+        "updaterFolder": []
+      }
+    }
+  ]
+}

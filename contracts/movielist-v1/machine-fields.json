@@ -1,0 +1,17 @@
+{
+  "about": "Field names and JSON types of components.mediaPlayerSuite in a status response. Values depend on the machine (HKLM, the Suite service, its broker) and are recorded as \"<machine>\".",
+  "mediaPlayerSuite": {
+    "installed": "boolean",
+    "layoutValid": "boolean",
+    "installPath": "string",
+    "version": "string",
+    "apiMajor": "number",
+    "buildId": "string",
+    "status": "string",
+    "brokerAvailable": "boolean",
+    "running": "boolean",
+    "ready": "boolean",
+    "serviceStatus": "string",
+    "port": "number"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+  "version": "1.6.1",
+  "assetName": "MovieList-extension-1.6.1.zip",
+  "assetUrl": "https://github.com/F1x-hub/MovieListExtension/releases/download/v1.6.1/MovieList-extension-1.6.1.zip",
+  "assetUrls": [
+    "https://github.com/F1x-hub/MovieListExtension/releases/download/v1.6.1/MovieList-extension-1.6.1.zip",
+    "https://movielistdb-13208-updates.web.app/updates/latest/MovieList-extension-latest.zip"
+  ],
+  "sha256": "8fafebfd024bb73cec6473fdeff04d0c726766ff05971bb21fb054ab7f79370b",
+  "size": 18382247,
+  "minUpdaterVersion": "1.1.4",
+  "publishedAt": "2026-12-10T01:53:51.406Z"
+}
