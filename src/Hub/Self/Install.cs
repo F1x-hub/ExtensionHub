@@ -5,8 +5,8 @@ using System.Text.Json;
 internal static partial class Program
 {
     private static readonly string[] BrowserKeys = [@"Software\Google\Chrome", @"Software\Microsoft\Edge"];
-    private const string ShortcutName = "Extension Hub.lnk";
-    private const string OldShortcutName = "MovieList Hub.lnk";
+    private const string ShortcutName = "Extension Hub" + Channel.DisplaySuffix + ".lnk";
+    private const string OldShortcutName = "MovieList Hub" + Channel.DisplaySuffix + ".lnk";
 
     internal static string HostManifestPath(Product product) => Path.Combine(Env.HostsDir, product.HostName + ".json");
     private static string HostKey(string browser, Product product) => $@"{browser}\NativeMessagingHosts\{product.HostName}";

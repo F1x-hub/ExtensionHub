@@ -8,8 +8,11 @@ internal static class TestMain
         FeedServer.Start();
         try
         {
+#if !HUB_TEST_CHANNEL
+            // The checks of hub 1.2.2 name the release hosts, ids and the media player.
             using (var world = new TestWorld())
                 LegacyChecks.Run();
+#endif
             HubTests.Run();
             return 0;
         }

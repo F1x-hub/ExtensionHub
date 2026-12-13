@@ -60,7 +60,8 @@ internal static partial class HubTests
             ("migration from hubs 1.x", Migration),
             ("uninstall", UninstallChecks),
             ("work log", WorkLog),
-            ("client contract (v2 scenario)", ClientContract)
+            ("client contract (v2 scenario)", ClientContract),
+            ("build channel: " + Channel.Name, ChannelNames)
         };
         foreach (var (name, body) in tests)
         {
@@ -164,7 +165,7 @@ internal static partial class HubTests
             Check(Program.SamePath(Program.RegisteredExecutable(binder, browser), world.Env.MainExe), "registered in " + browser);
         using (var manifest = JsonDocument.Parse(File.ReadAllText(Program.HostManifestPath(binder))))
         {
-            Same("com.binder.updater", manifest.RootElement.GetProperty("name").GetString(), "host name");
+            Same(binder.HostName, manifest.RootElement.GetProperty("name").GetString(), "host name");
             var origins = manifest.RootElement.GetProperty("allowed_origins").EnumerateArray().Select(item => item.GetString()).ToArray();
             Check(origins.Length == 1 && origins[0] == binder.Origin, "the host manifest allows Binder alone");
         }
@@ -921,7 +922,7 @@ internal static partial class HubTests
         Check(input.HubFeedText.Contains("\"9.0.0\"") && input.AssetUrls.Count == 1 && input.AssetUrls[0].StartsWith(Program.HubReleasePrefix), "the worker gets the signed feed");
         var spawned = world.Spawned[^1];
         Check(spawned[0].EndsWith("worker.exe") && spawned[1] == "--self-update" && spawned[2] == state.OperationId, "worker arguments");
-        Check(world.RunOnceValue("!ExtensionHubSelfUpdate")?.EndsWith("--self-update " + state.OperationId) == true, "RunOnce entry for the worker");
+        Check(world.RunOnceValue("!ExtensionHubSelfUpdate" + Channel.NameTag)?.EndsWith("--self-update " + state.OperationId) == true, "RunOnce entry for the worker");
         Same(clientId, Text(TestWorld.V2(Products.Binder, "status").GetProperty("hubUpdate"), "operationId"), "status shows the hub update");
 
         Same(true, Flag(TestWorld.V2(Products.Binder, "hub_update", ("operationId", clientId)), "ok"), "the same request again is the same update");
@@ -1059,18 +1060,18 @@ internal static partial class HubTests
         });
         File.WriteAllText(Program.ConfigPath(movieList), installJson);
         File.WriteAllText(Program.JournalPath(movieList), journalJson);
-        var oldManifest = Path.Combine(world.Env.LegacyRoot, "com.movielist.updater.json");
+        var oldManifest = Path.Combine(world.Env.LegacyRoot, Products.MovieList.HostName + ".json");
         File.WriteAllText(oldManifest, JsonSerializer.Serialize(new
         {
-            name = "com.movielist.updater", description = "MovieList updater", path = world.Env.LegacyExe, type = "stdio",
+            name = Products.MovieList.HostName, description = "MovieList updater", path = world.Env.LegacyExe, type = "stdio",
             allowed_origins = new[] { movieList.Origin }
         }));
         foreach (var browser in new[] { @"Software\Google\Chrome", @"Software\Microsoft\Edge" })
         {
-            using var key = world.Env.CreateUserKey($@"{browser}\NativeMessagingHosts\com.movielist.updater");
+            using var key = world.Env.CreateUserKey($@"{browser}\NativeMessagingHosts\{Products.MovieList.HostName}");
             key.SetValue(null, oldManifest);
         }
-        File.WriteAllText(Path.Combine(world.Env.Programs, "MovieList Hub.lnk"), "old shortcut");
+        File.WriteAllText(Path.Combine(world.Env.Programs, "MovieList Hub" + Channel.DisplaySuffix + ".lnk"), "old shortcut");
 
         Check(Program.NeedsMigration(), "a hub 2 at the old place sees that it has to move");
         Check(!File.Exists(world.Env.MainExe), "nothing at the new place yet");
@@ -1093,15 +1094,15 @@ internal static partial class HubTests
         {
             var origins = manifest.RootElement.GetProperty("allowed_origins").EnumerateArray().Select(item => item.GetString()).ToArray();
             Check(origins.Length == 1 && origins[0] == movieList.Origin, "the MovieList host allows MovieList alone");
-            Same("com.movielist.updater", manifest.RootElement.GetProperty("name").GetString(), "the host keeps its name");
+            Same(Products.MovieList.HostName, manifest.RootElement.GetProperty("name").GetString(), "the host keeps its name");
         }
         Check(Program.RegisteredExecutable(Products.Binder, @"Software\Google\Chrome") is null, "Binder is not registered by the move");
         Same(installJson, File.ReadAllText(Program.ConfigPath(movieList)), "install.json is untouched");
         Same(journalJson, File.ReadAllText(Program.JournalPath(movieList)), "operation.json is untouched");
         Same("1.6.0", InstalledVersion(world, movieList), "the extension folder is untouched");
         Check(!Program.NeedsMigration(), "nothing left to move");
-        if (File.Exists(Path.Combine(world.Env.Programs, "Extension Hub.lnk")))
-            Check(!File.Exists(Path.Combine(world.Env.Programs, "MovieList Hub.lnk")), "the old shortcut is replaced by the new one");
+        if (File.Exists(Path.Combine(world.Env.Programs, "Extension Hub" + Channel.DisplaySuffix + ".lnk")))
+            Check(!File.Exists(Path.Combine(world.Env.Programs, "MovieList Hub" + Channel.DisplaySuffix + ".lnk")), "the old shortcut is replaced by the new one");
 
         // Running it again changes nothing.
         var registered = File.ReadAllText(Program.HostManifestPath(movieList));
@@ -1122,7 +1123,7 @@ internal static partial class HubTests
         using var fresh = new TestWorld();
         Connect(fresh, movieList, "1.6.0");
         using (var key = fresh.Env.CreateUserKey(@"Software\Google\Chrome\NativeMessagingHosts"))
-            key.DeleteSubKey("com.movielist.updater", throwOnMissingSubKey: false);
+            key.DeleteSubKey(Products.MovieList.HostName, throwOnMissingSubKey: false);
         Check(!Program.IsRegisteredEverywhere(movieList, fresh.Env.MainExe), "a registration is missing");
         Same(Program.InstallOutcome.Ready, Program.EnsureInstalled(), "opening the window");
         Check(Program.IsRegisteredEverywhere(movieList, fresh.Env.MainExe), "opening the hub restores the registration");
@@ -1135,14 +1136,14 @@ internal static partial class HubTests
         var movieList = Products.MovieList;
         Connect(world, binder, "0.2.0");
         Connect(world, movieList, "1.6.1");
-        File.WriteAllText(Path.Combine(world.Env.Programs, "Extension Hub.lnk"), "shortcut");
-        File.WriteAllText(Path.Combine(world.Env.Programs, "MovieList Hub.lnk"), "old shortcut");
+        File.WriteAllText(Path.Combine(world.Env.Programs, "Extension Hub" + Channel.DisplaySuffix + ".lnk"), "shortcut");
+        File.WriteAllText(Path.Combine(world.Env.Programs, "MovieList Hub" + Channel.DisplaySuffix + ".lnk"), "old shortcut");
         using (var runOnce = world.Env.CreateUserKey(Program.RunOncePath))
         {
             runOnce.SetValue("!" + binder.RunOnceName, "x");
             runOnce.SetValue(movieList.RunOnceName, "x");
-            runOnce.SetValue("!MovieListComponentRecovery", "x");
-            runOnce.SetValue("!ExtensionHubSelfUpdate", "x");
+            runOnce.SetValue("!MovieListComponentRecovery" + Channel.NameTag, "x");
+            runOnce.SetValue("!ExtensionHubSelfUpdate" + Channel.NameTag, "x");
             runOnce.SetValue("SomethingElse", "keep");
         }
 
@@ -1181,10 +1182,10 @@ internal static partial class HubTests
             Check(File.Exists(Program.ConfigPath(product)), product.Id + " state stays");
         }
         Same(journal, File.ReadAllText(Program.JournalPath(binder)), "journals are not touched");
-        foreach (var name in new[] { "!" + binder.RunOnceName, movieList.RunOnceName, "!MovieListComponentRecovery", "!ExtensionHubSelfUpdate" })
+        foreach (var name in new[] { "!" + binder.RunOnceName, movieList.RunOnceName, "!MovieListComponentRecovery" + Channel.NameTag, "!ExtensionHubSelfUpdate" + Channel.NameTag })
             Check(world.RunOnceValue(name) is null, "RunOnce value removed: " + name);
         Same("keep", world.RunOnceValue("SomethingElse"), "RunOnce values of other programs stay");
-        Check(!File.Exists(Path.Combine(world.Env.Programs, "Extension Hub.lnk")) && !File.Exists(Path.Combine(world.Env.Programs, "MovieList Hub.lnk")), "shortcuts removed");
+        Check(!File.Exists(Path.Combine(world.Env.Programs, "Extension Hub" + Channel.DisplaySuffix + ".lnk")) && !File.Exists(Path.Combine(world.Env.Programs, "MovieList Hub" + Channel.DisplaySuffix + ".lnk")), "shortcuts removed");
         Check(File.Exists(world.Env.MainExe), "the hub's own files stay");
         Check(Program.Uninstall().Ok, "a second uninstall is harmless");
     }

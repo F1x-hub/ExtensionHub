@@ -6,7 +6,7 @@ using System.Diagnostics;
 // key, lists its version and SHA-256 - also when a product catalog offers it.
 internal static partial class Program
 {
-    private const string SelfUpdateRunOnceName = "ExtensionHubSelfUpdate";
+    private const string SelfUpdateRunOnceName = "ExtensionHubSelfUpdate" + Channel.NameTag;
 
     internal sealed class SelfUpdateState
     {

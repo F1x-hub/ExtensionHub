@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Hub test extension</title>
+  <style>
+    body { font: 14px/1.45 system-ui, sans-serif; margin: 16px; min-width: 420px; color: #16181d; background: #fff; }
+    h1 { font-size: 16px; margin: 0 0 4px; }
+    p { margin: 0 0 12px; color: #555b66; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    button { font: inherit; min-height: 36px; padding: 0 12px; border: 1px solid #c5c9d2; border-radius: 6px; background: #f3f4f7; cursor: pointer; }
+    button:hover { background: #e7e9ee; }
+    label { display: flex; align-items: center; gap: 6px; min-height: 36px; }
+    pre { margin: 0; padding: 12px; border: 1px solid #dcdfe5; border-radius: 6px; background: #f8f9fb; white-space: pre-wrap; word-break: break-word; max-height: 420px; overflow: auto; }
+    #answer { margin-bottom: 12px; min-height: 1.45em; }
+  </style>
+</head>
+<body>
+  <h1>Hub test extension <span id="version"></span></h1>
+  <p>Stands in for Binder on the test channel of Extension Hub.</p>
+  <div class="row">
+    <button id="check" type="button">Check now</button>
+    <button id="update" type="button">Update</button>
+    <button id="updateHub" type="button">Update the hub</button>
+    <label><input id="busy" type="checkbox"> This page is busy</label>
+  </div>
+  <div id="answer" role="status"></div>
+  <pre id="state">Reading the state</pre>
+  <script type="module" src="page.js"></script>
+</body>
+</html>

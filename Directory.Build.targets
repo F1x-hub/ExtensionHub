@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup Condition="'$(HubChannel)' == 'test'">
+    <DefineConstants>$(DefineConstants);HUB_TEST_CHANNEL</DefineConstants>
+  </PropertyGroup>
+  <Target Name="CheckHubChannel" BeforeTargets="BeforeBuild">
+    <Error Condition="'$(HubChannel)' != 'release' and '$(HubChannel)' != 'test'"
+           Text="HubChannel must be release or test, not '$(HubChannel)'." />
+  </Target>
+</Project>

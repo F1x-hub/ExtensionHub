@@ -1,0 +1,16 @@
+<Project>
+  <!-- The channel a hub is built for: release (the default) or test.
+       dotnet build -p:HubChannel=test builds a hub that shares no name, folder,
+       key or address with a released one; see src/Hub/Core/Channel.cs. -->
+  <PropertyGroup>
+    <HubChannel Condition="'$(HubChannel)' == ''">release</HubChannel>
+  </PropertyGroup>
+  <!-- A test build keeps its intermediate and output files apart, outside the
+       project folders, so the two channels never share a compiled file. -->
+  <PropertyGroup Condition="'$(HubChannel)' == 'test'">
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)artifacts\test-channel\obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)artifacts\test-channel\bin\$(MSBuildProjectName)\</BaseOutputPath>
+    <!-- The files a release build left in the project folder are not sources. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>

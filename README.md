@@ -112,24 +112,157 @@ Every use of `chrome.*` goes through one interface, `HubPlatform`
 hub. How the fake hub is kept equal to the real one is in
 `contracts/client-v2/README.md`.
 
+## The test channel
+
+A hub built with `-p:HubChannel=test` is a second hub for trying the hub, the
+client and the release tooling on a machine that has a released hub. The two
+share no name, so neither reads, writes, starts or replaces anything of the other.
+
+| | Release | Test |
+| --- | --- | --- |
+| data | `%LOCALAPPDATA%\ExtensionHub`, `%LOCALAPPDATA%\MovieListExtensionUpdater` | everything under `%LOCALAPPDATA%\ExtensionHub-Test` |
+| native messaging hosts | `com.binder.updater`, `com.movielist.updater` | `com.binder.updater.test`, `com.movielist.updater.test` |
+| extension ids | of the products | of test builds, `tools/test-channel/extension-keys.json` |
+| mutexes, pipes, RunOnce values | | the same names with `.Test` |
+| window, shortcut, product name of the file | Extension Hub | Extension Hub (Test) |
+| hub id (`hub.json`, `--component-probe`) | `extension-hub` | `extension-hub-test` |
+| feeds and downloads | `https://github.com/...` | the same paths at `http://127.0.0.1:47613/` |
+| verification keys | `src/Hub/Keys` | `src/Hub/Keys.Test`, made on the machine, not in git |
+| MovieList media player | updated | left to the release hub (`COMPONENT_NOT_AVAILABLE`) |
+
+Each hub refuses an extension folder inside the other's data folders, and a hub
+never takes a file of the other channel for a new version of itself. The test
+values are compiled only under `HUB_TEST_CHANNEL` (`src/Hub/Core/Channel.cs`): a
+release file does not contain them, and `tools/release/check-build.mjs` refuses a
+file that does. One exception to "no `127.0.0.1` in a release": the release hub
+asks the media player on a local port, so the check looks for the address of the
+test feeds, `127.0.0.1:47613`.
+
+```
+node tools/test-channel/setup.mjs
+dotnet publish src/Hub/ExtensionHub.csproj -c Release -p:HubChannel=test -o artifacts/test-channel/publish
+node tools/test-channel/smoke.mjs
+```
+
+`setup.mjs` makes the three test signing keys (`hub-1`, `binder-1`,
+`movielist-1`): public halves into `src/Hub/Keys.Test`, private halves into
+`artifacts/test-channel/keys`. `smoke.mjs` starts the published test hub the way a
+browser starts a native messaging host, with the profile folders pointed at a
+temporary folder, publishes a test release of Binder and a newer test hub on a
+local feed server, and expects the hub to accept both and to refuse a feed signed
+with another product's key, a feed for a release extension id, a hub feed named
+for the release channel and a caller with a release extension id. It asks only
+`status` and `check`: nothing is installed, and it fails if RunOnce or the host
+registrations of this machine changed while it ran.
+
+To try a test hub by hand with a browser:
+
+```
+node tools/test-channel/feed-server.mjs
+node tools/test-channel/make-extension.mjs --version 0.1.0
+node tools/test-channel/publish.mjs product --product binder --from <folder of a newer build>
+node tools/test-channel/publish.mjs hub --exe <a test hub built with a higher -p:Version>
+```
+
+`make-extension.mjs` writes the hub's test extension to
+`artifacts/test-channel/extension`: the built client, a service worker and a page
+that shows the client's state. Its manifest carries the test key of Binder, so a
+test hub knows it as Binder. A test build of a real product is the same thing: the
+`key` from `tools/test-channel/extension-keys.json` in its manifest and the
+`.test` host name in its client options; `publish.mjs product --from` then
+publishes its build folder as a test release. Starting the test hub's window
+(`artifacts\test-channel\publish\ExtensionHub.exe`) installs the test hub into
+`ExtensionHub-Test` and registers its two hosts; `--uninstall` removes them.
+
+## Releases
+
+A tag `vX.Y.Z` on `main` starts `.github/workflows/release.yml`:
+
+1. **build** (no secrets): the tag must be a commit of `main` and equal
+   `<Version>` in `src/Hub/ExtensionHub.csproj`; then
+   `node tools/release/build.mjs`, which is the whole release build and runs the
+   same on any machine: hub tests, client checks and tests, the tests of the
+   release scripts, `dotnet publish`, `check-build.mjs` on the published file
+   (product name `Extension Hub`, `ProductVersion` exactly the version, the
+   `--component-probe` answer hubs 1.2.x require, built-in keys equal to
+   `src/Hub/Keys`, nothing of the test channel, no private key), the MovieList v1
+   contract, the client build. Then `make-feed.mjs` writes `hub.json` and
+   `hub.lock.json`.
+2. **sign**, in the `release` environment: receives the files and the hashes of
+   the two documents from the build job, compares them, signs with
+   `HUB_SIGNING_KEY` and verifies both signatures with the public key built into
+   the hub. It installs and builds nothing.
+3. **publish**: a draft release with the nine files, the uploaded files compared
+   with the signed ones, then published as the latest release;
+   `releases/latest/download/hub.json` must give the new feed.
+4. **notify**: `repository_dispatch` (`extension-hub-release`) to the Binder and
+   MovieList repositories.
+
+The nine files: `ExtensionHubSetup.exe`, the four client files, `hub.json` and
+`hub.lock.json` with their `.sig`. `hub.json` is the hub's own update feed and
+lists the hash of every hub file ever published; the list is carried over from the
+previous release, whose signature is verified first. A version is published once:
+the same version with another file is refused. `hub.lock.json` is what an
+extension repository pins:
+
+```json
+{
+  "schemaVersion": 1,
+  "hubId": "extension-hub",
+  "keyId": "hub-1",
+  "version": "2.0.0",
+  "protocolVersion": 2,
+  "publishedAt": "...",
+  "files": {
+    "ExtensionHubSetup.exe": { "sha256": "...", "size": 0 },
+    "hub-client.mjs": { "sha256": "...", "size": 0 },
+    "hub-client.js": { "sha256": "...", "size": 0 },
+    "hub-client.d.mts": { "sha256": "...", "size": 0 },
+    "hub-client.d.ts": { "sha256": "...", "size": 0 }
+  }
+}
+```
+
+Signatures are RSA-PSS with SHA-256 over the bytes of the document, in base64.
+There is no Authenticode signature.
+
+What the repository needs before the first release (none of it exists yet):
+
+- `src/Hub/Keys/hub-1.pem`, the public half of the hub's signing key; a hub built
+  without it cannot verify `hub.json`, and `make-feed.mjs` stops.
+- An environment `release` whose deployment rule allows only tags `v*`, with the
+  secret `HUB_SIGNING_KEY` (the private half, PEM). Kept as an environment
+  secret, it is out of reach of any other workflow, branch or pull request.
+- Optionally the secret `EXTENSIONS_DISPATCH_TOKEN`, a token that may send
+  `repository_dispatch` to the two extension repositories. Without it the notify
+  job only warns.
+
+`.github/workflows/ci.yml` runs the same build on every push to `main` and every
+pull request, without signing or publishing, and then the test channel: the hub
+tests built for it, its tools, a published test hub that `check-build.mjs` must
+refuse, and `smoke.mjs`.
+
 ## Layout
 
 | Path | What |
 | --- | --- |
-| `src/Hub/Core` | product table, locks, storage, folder rules, archives, feeds, work log |
+| `src/Hub/Core` | product table, build channel, locks, storage, folder rules, archives, feeds, work log |
 | `src/Hub/Engine` | journals and the replacement of an extension folder |
 | `src/Hub/Protocol` | native messaging: v1 for MovieList, v2 for every product |
 | `src/Hub/Self` | installation, migration from hubs 1.x, self-update, uninstall |
 | `src/Hub/Components` | MovieList media player updates, unchanged from 1.2.2 |
 | `src/Hub/Window`, `src/Hub/Hub` | the hub window and its page |
-| `src/Hub/Keys` | public verification keys, `<owner>-<n>.pem` |
-| `tests/Hub.Tests` | `LegacyChecks.cs` (the checks of 1.2.2), `HubTests.cs` (hub 2), `ClientContract.cs` (the client scenario) |
+| `src/Hub/Keys` | public verification keys, `<owner>-<n>.pem`; `src/Hub/Keys.Test` holds those of a test hub and is not in git |
+| `tests/Hub.Tests` | `LegacyChecks.cs` (the checks of 1.2.2), `HubTests.cs` (hub 2), `ClientContract.cs` (the client scenario), `ChannelChecks.cs` (the names of each channel) |
 | `client/src` | the client: `client.ts` (schedule and decisions), `bridge.ts` (requests to the hub), `store.ts`, `pages.ts`, `platform.ts`, `types.ts` |
 | `client/test` | client tests, the fake browser and the fake hub |
 | `client/example` | a sample product, compiled against the built types |
 | `contracts/movielist-v1` | answers of the released 1.2.2 hub, recorded case by case |
 | `contracts/client-v2` | one v2 conversation that both the hub and the client's fake hub must answer the same way |
 | `tools` | the recorder and checker of those fixtures, the window preview |
+| `tools/release` | the release build, the check of the published file, `hub.json` and `hub.lock.json`, signing and verification; Node built-ins only |
+| `tools/test-channel` | test keys, the feed server, the publisher of test releases, the test extension, the smoke test |
+| `.github/workflows` | `ci.yml` and `release.yml` |
 
 ## Command line
 
@@ -152,11 +285,16 @@ kept for seven days, without signatures, proofs or query strings.
 .NET 10 SDK, Windows.
 
 ```
+node tools/release/build.mjs --out <new folder>
 dotnet run --project tests/Hub.Tests/Hub.Tests.csproj --configuration Release
 dotnet publish src/Hub/ExtensionHub.csproj -c Release -o <folder>
 node tools/record-v1.mjs --exe <folder>\ExtensionHub.exe --work <empty temp folder> --check
 node tools/window-preview.mjs
 ```
+
+The first command is the whole release build with every check the release
+workflow makes before signing (see Releases); the others are its parts. Add
+`-p:HubChannel=test` to build or test the hub of the test channel.
 
 The tests run in a sandbox: temporary folders, their own registry subtree
 (`HKCU\Software\ExtensionHubTests`), their own lock names, test keys and a local
@@ -188,8 +326,16 @@ checks what a product will receive: the module and the script export the same
 names, both load where there is no extension API, the declarations refer to no
 other file, the example compiles.
 
-Do not start a development build of the hub with no arguments or with `--setup` on
-a machine that has a released hub: the window installs the build over it.
+The scripts of `tools/release` and `tools/test-channel` have their own tests:
+
+```
+node --test tools/release/test/release.test.mjs tools/release/test/check-build.test.mjs
+node --test tools/test-channel/test/tools.test.mjs
+```
+
+Do not start a release-channel build of the hub with no arguments or with
+`--setup` on a machine that has a released hub: the window installs the build
+over it. A build of the test channel installs into its own folder instead.
 
 ## Not there yet
 
@@ -197,9 +343,15 @@ a machine that has a released hub: the window installs the build over it.
   hub does not ask for its feed and does not update itself; without a Binder key
   no Binder release verifies.
 - Nothing is published: no hub release, no `hub.json`, no Binder release feed.
+- The workflows have never run on GitHub. The `release` environment, its tag
+  rule and its secrets are not set up.
+- The test hub was tried only as a native messaging host started by the smoke
+  test. Its window, a browser talking to it and an update of the test extension
+  from the test feeds were not tried.
 - Binder has no mirror address.
 - The client has run only against the fake browser and the fake hub. Not tried in
   a real browser: native messaging to a real hub, whether an unpacked extension
   can read a file that appeared in its folder after it was loaded (the folder
   proof and the version on disk depend on it), `chrome.runtime.reload()`.
-- No product uses the client yet, and the hub release does not publish its files.
+- No product uses the client yet. The check that the lock in each extension
+  repository equals the latest hub release comes with the extensions' own locks.

@@ -8,7 +8,12 @@ using Microsoft.Win32;
 // in-memory feeds, so no test touches the real installation.
 internal sealed class HubEnvironment
 {
-    public string LocalAppData { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    private static readonly string SystemLocalAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
+    // %LOCALAPPDATA% for a release hub; a test hub keeps everything in one folder of it.
+    public string LocalAppData { get; init; } = Channel.LocalAppData(SystemLocalAppData);
+    // Folders of the hub of the other channel. No extension folder may lie there.
+    public IReadOnlyList<string> OtherChannelRoots { get; init; } = Channel.OtherChannelRoots(SystemLocalAppData);
     public string Programs { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
     public string UserProfile { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     public string Desktop { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
@@ -21,14 +26,14 @@ internal sealed class HubEnvironment
 
     // Prefix of every HKCU path the hub reads or writes. Empty in production.
     public string RegistryPrefix { get; init; } = "";
-    // Appended to mutex and pipe names. Empty in production.
-    public string NameTag { get; init; } = "";
+    // Appended to mutex and pipe names. Empty in a release hub.
+    public string NameTag { get; init; } = Channel.NameTag;
 
     public Func<DateTimeOffset> Now { get; set; } = () => DateTimeOffset.UtcNow;
     // Starts a child process and returns its id and start time.
     public Func<ProcessStartInfo, SpawnedProcess?> Spawn { get; set; } = DefaultSpawn;
-    // Tests point release addresses at a local server.
-    public Func<string, string> RewriteUrl { get; set; } = url => url;
+    // Tests and a test hub point release addresses at a local server.
+    public Func<string, string> RewriteUrl { get; set; } = Channel.RewriteUrl;
     // Tests answer the self-update probe without starting a process.
     public Func<string, string, bool>? ProbeOverride { get; set; }
     // Tests sign feeds with their own keys: owner ("movielist", "binder", "hub") to keys.
@@ -47,7 +52,6 @@ internal sealed class HubEnvironment
     // stays here for registrations and RunOnce entries written by 1.x.
     public string LegacyRoot => Path.Combine(LocalAppData, "MovieListExtensionUpdater");
     public string LegacyExe => Path.Combine(LegacyRoot, "MovieListUpdater.exe");
-    public string TestChannelRoot => Path.Combine(LocalAppData, "ExtensionHub-Test");
 
     public string UserSid { get; } = WindowsIdentity.GetCurrent().User!.Value;
 

@@ -21,6 +21,12 @@
     <Version>2.0.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
+  <!-- A test hub says so in its file properties; the release workflow refuses
+       to publish a file whose product name is not exactly "Extension Hub". -->
+  <PropertyGroup Condition="'$(HubChannel)' == 'test'">
+    <AssemblyTitle>Extension Hub (Test)</AssemblyTitle>
+    <Product>Extension Hub (Test)</Product>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3351.48" />
   </ItemGroup>
@@ -40,6 +46,13 @@
     <EmbeddedResource Include="Hub\hub.js" LogicalName="hub/hub.js" />
     <!-- Public verification keys, one file per key: Keys/<owner>-<n>.pem. The
          owner is a product id or "hub"; the file name without .pem is the keyId. -->
-    <EmbeddedResource Include="Keys\*.pem" LogicalName="keys/%(Filename).pem" />
+    <EmbeddedResource Include="Keys\*.pem" LogicalName="keys/%(Filename).pem" Condition="'$(HubChannel)' != 'test'" />
+    <!-- A test hub trusts only test keys. They are made on the machine by
+         tools/test-channel/setup.mjs and are not in the repository. -->
+    <EmbeddedResource Include="Keys.Test\*.pem" LogicalName="keys/%(Filename).pem" Condition="'$(HubChannel)' == 'test'" />
   </ItemGroup>
+  <Target Name="CheckTestKeys" BeforeTargets="PrepareForPublish" Condition="'$(HubChannel)' == 'test'">
+    <Error Condition="!Exists('Keys.Test\hub-1.pem') or !Exists('Keys.Test\binder-1.pem') or !Exists('Keys.Test\movielist-1.pem')"
+           Text="A test hub needs test keys in src/Hub/Keys.Test: run node tools/test-channel/setup.mjs first." />
+  </Target>
 </Project>

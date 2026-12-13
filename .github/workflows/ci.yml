@@ -1,0 +1,65 @@
+name: CI
+
+# Every push to main and every pull request: the release build with all its
+# checks (nothing is signed or published), then the test channel.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Release build and test channel
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # Tests of the hub and the client, publish, the checks of the published
+      # file, the MovieList v1 contract, the client build.
+      - name: Release build
+        run: node tools/release/build.mjs --out "$RUNNER_TEMP/hub-release" --install
+
+      - name: Hub tests, test channel
+        run: |
+          dotnet build tests/Hub.Tests/Hub.Tests.csproj -c Release -p:HubChannel=test --nologo -v q
+          dotnet run --project tests/Hub.Tests/Hub.Tests.csproj -c Release -p:HubChannel=test --no-build
+
+      - name: Tools of the test channel
+        run: node --test tools/test-channel/test/tools.test.mjs
+
+      - name: Test hub
+        run: |
+          node tools/test-channel/setup.mjs
+          dotnet publish src/Hub/ExtensionHub.csproj -c Release -p:HubChannel=test -o artifacts/test-channel/publish --nologo
+
+      - name: A test hub cannot pass for a release
+        run: |
+          version=$(sed -n 's:.*<Version>\([0-9.]*\)</Version>.*:\1:p' src/Hub/ExtensionHub.csproj)
+          if node tools/release/check-build.mjs --exe artifacts/test-channel/publish/ExtensionHub.exe --version "$version" --keys src/Hub/Keys; then
+            echo "::error::check-build.mjs accepted a hub of the test channel."
+            exit 1
+          fi
+
+      - name: Test hub against test feeds
+        run: node tools/test-channel/smoke.mjs

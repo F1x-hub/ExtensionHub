@@ -99,8 +99,8 @@ internal static class FolderRules
         foreach (var (folder, name) in new (string?, string)[]
         {
             (env.ProgramFiles, "Program Files"), (env.ProgramFilesX86, "Program Files"), (env.Windows, "Windows"),
-            (env.HubRoot, "папке хаба"), (env.TestChannelRoot, "папке хаба"), (env.LegacyRoot, "папке хаба")
-        })
+            (env.HubRoot, "папке хаба"), (env.LegacyRoot, "папке хаба")
+        }.Concat(env.OtherChannelRoots.Select(other => ((string?)other, "папке хаба"))))
         {
             if (string.IsNullOrWhiteSpace(folder)) continue;
             if (IsInsideOrSame(full, folder) || IsInsideOrSame(folder, full))

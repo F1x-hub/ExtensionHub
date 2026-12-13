@@ -1,0 +1,262 @@
+name: Release
+
+# A tag vX.Y.Z on main publishes hub X.Y.Z:
+#
+#   build    tests, publish, checks of the published file, the client; writes
+#            hub.json and hub.lock.json. Has no secrets.
+#   sign     gets the finished files and their hashes, checks them, signs the
+#            two documents. Installs nothing and builds nothing. Runs in the
+#            "release" environment, which holds the signing key and is open to
+#            v* tags only (set in the repository settings, see README).
+#   publish  draft release, upload, compare, publish as latest, read the feed
+#            back from the address hubs use.
+#   notify   tells the extension repositories that a hub release exists.
+#
+# The hub's file is never rebuilt after the checks, and every later job compares
+# what it received with the hashes the build job reported.
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # The key hub.json and hub.lock.json are signed with: src/Hub/Keys/<id>.pem
+  # is its public half, the "release" environment holds the private one.
+  HUB_KEY_ID: hub-1
+
+jobs:
+  build:
+    name: Build
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      feed-sha256: ${{ steps.documents.outputs.feed }}
+      lock-sha256: ${{ steps.documents.outputs.lock }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: The tag is a commit of main
+        id: version
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main: releases are made from main only."
+            exit 1
+          fi
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Release build
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: node tools/release/build.mjs --out "$RUNNER_TEMP/hub-release" --expect-version "$VERSION" --install
+
+      # hub.json lists every hub file ever published, so the list is carried
+      # over from the newest published feed. A failed request stops the job:
+      # a release must never silently start the list anew.
+      - name: The feed published before
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          count=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select(.draft | not)] | length')
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[] | select((.draft | not) and (.prerelease | not) and any(.assets[]; .name == "hub.json"))] | sort_by(.published_at) | last | .tag_name // ""')
+          if [ -n "$tag" ]; then
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern hub.json --pattern hub.json.sig --dir "$RUNNER_TEMP/hub-previous"
+            echo "path=$RUNNER_TEMP/hub-previous/hub.json" >> "$GITHUB_OUTPUT"
+            echo "The list of published files continues from $tag."
+          elif [ "$count" = "0" ]; then
+            echo "::notice::No release yet: this is the first hub.json."
+          else
+            echo "::error::$count release(s) exist and none carries hub.json: the list of published files cannot be continued."
+            exit 1
+          fi
+
+      - name: hub.json and hub.lock.json
+        id: documents
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PREVIOUS: ${{ steps.previous.outputs.path }}
+        run: |
+          arguments=(--dir "$RUNNER_TEMP/hub-release" --version "$VERSION" --key-id "$HUB_KEY_ID" --keys src/Hub/Keys)
+          if [ -n "$PREVIOUS" ]; then arguments+=(--previous "$PREVIOUS"); fi
+          node tools/release/make-feed.mjs "${arguments[@]}"
+          echo "feed=$(sha256sum "$RUNNER_TEMP/hub-release/hub.json" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          echo "lock=$(sha256sum "$RUNNER_TEMP/hub-release/hub.lock.json" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/hub-release/hub.lock.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hub-release-unsigned
+          path: ${{ runner.temp }}/hub-release/
+          if-no-files-found: error
+          retention-days: 7
+
+  sign:
+    name: Sign
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    steps:
+      # Only the scripts and the public keys; no package is installed here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/release
+            src/Hub/Keys
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hub-release-unsigned
+          path: release
+
+      - name: The files are the ones the build job made
+        env:
+          FEED_SHA256: ${{ needs.build.outputs.feed-sha256 }}
+          LOCK_SHA256: ${{ needs.build.outputs.lock-sha256 }}
+        run: |
+          echo "$FEED_SHA256  release/hub.json" | sha256sum --check --strict
+          echo "$LOCK_SHA256  release/hub.lock.json" | sha256sum --check --strict
+
+      # sign.mjs checks the folder against hub.lock.json before it signs and
+      # verifies both signatures with the public key built into the hub.
+      - name: Sign
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          HUB_SIGNING_KEY: ${{ secrets.HUB_SIGNING_KEY }}
+        run: |
+          if [ -z "$HUB_SIGNING_KEY" ]; then
+            echo "::error::The release environment has no HUB_SIGNING_KEY."
+            exit 1
+          fi
+          node --version
+          node tools/release/sign.mjs --dir release --version "$VERSION" --keys src/Hub/Keys
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hub-release-signed
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish
+    needs: [build, sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/release
+            src/Hub/Keys
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hub-release-signed
+          path: release
+
+      - name: The signed release verifies
+        env:
+          FEED_SHA256: ${{ needs.build.outputs.feed-sha256 }}
+          LOCK_SHA256: ${{ needs.build.outputs.lock-sha256 }}
+        run: |
+          echo "$FEED_SHA256  release/hub.json" | sha256sum --check --strict
+          echo "$LOCK_SHA256  release/hub.lock.json" | sha256sum --check --strict
+          node tools/release/verify-release.mjs --dir release --version "$VERSION" --keys src/Hub/Keys
+
+      # A published release is never replaced. A draft left by a failed run of
+      # this workflow is, so the run can be started again.
+      - name: Draft
+        run: |
+          state=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq "[.[] | select(.tag_name == \"v$VERSION\")] | if length == 0 then \"none\" elif all(.[]; .draft) then \"draft\" else \"published\" end")
+          if [ "$state" = "published" ]; then
+            echo "::error::v$VERSION is already published. Published files never change: release a new version."
+            exit 1
+          fi
+          if [ "$state" = "draft" ]; then gh release delete "v$VERSION" --repo "$GITHUB_REPOSITORY" --yes; fi
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "Extension Hub $VERSION" --generate-notes release/*
+
+      - name: The uploaded files are the signed ones
+        run: |
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --dir uploaded
+          node tools/release/verify-release.mjs --dir uploaded --version "$VERSION" --keys src/Hub/Keys
+          diff --recursive --brief release uploaded
+
+      - name: Publish as the latest release
+        run: gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+
+      # Hubs and extensions read releases/latest/download/: the release counts
+      # as made only when that address gives this feed.
+      - name: The latest release is this one
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            if curl --fail --silent --show-error --location --output latest-hub.json "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/hub.json" \
+              && cmp --silent latest-hub.json release/hub.json; then
+              echo "releases/latest/download/hub.json is the feed of $VERSION."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::releases/latest/download/hub.json is not the feed of $VERSION."
+          exit 1
+
+  notify:
+    name: Tell the extensions
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      # Each extension repository pins a hub version (hub.lock.json) and moves
+      # it with its own pull request. Without the token the extensions still
+      # find the release with their scheduled check, only later.
+      - name: repository_dispatch
+        env:
+          GH_TOKEN: ${{ secrets.EXTENSIONS_DISPATCH_TOKEN }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::EXTENSIONS_DISPATCH_TOKEN is not set: the extension repositories were not told about hub $VERSION."
+            exit 0
+          fi
+          failed=0
+          for repository in F1x-hub/Binder F1x-hub/MovieListExtension; do
+            if gh api "repos/$repository/dispatches" --method POST -f event_type=extension-hub-release -f "client_payload[version]=$VERSION" > /dev/null; then
+              echo "Told $repository."
+            else
+              echo "::error::Could not tell $repository about hub $VERSION."
+              failed=1
+            fi
+          done
+          exit $failed

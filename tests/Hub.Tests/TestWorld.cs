@@ -71,8 +71,14 @@ internal static class FeedServer
 // and the clock. Creating a world makes it the hub's environment.
 internal sealed class TestWorld : IDisposable
 {
+#if HUB_TEST_CHANNEL
+    // tools/test-channel/extension-keys.json
+    public const string MovieListManifestKey = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1N9XPbdceyExHtTZl7X4qls/0AUM4j2Hv7mmZGKXyRmpqdnH6dFtxmjfh+kaEvbU27dcEZJEaUM+nsBHXwmhzWBPfyOkVRUJLGBRJaU7heRqvkhWMLE+KgD0HxsoQmglkYz3XL9L249TAqDFoPQ7Jswz+KBE45mXGpuVoacMH2VgArneIYw+g+XB+korlmHb4pZQDNkfWnakM+xwSbBErf+pi2AMPXDJD8iR5SqDADhLi4YLETG6gm2jmJg7YTiaTsf6CTj1HuXH+IXaiuQW7EwjXfa0HraPQ1drXz5wnHBDyAT1lhoubjMl1PAtrYJw+bGsU4xslAeNQtab58GNPwIDAQAB";
+    public const string BinderManifestKey = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoWyKcR1a/teeRIp4EP5vmodKHqXr34C9VEMHxVFt2n5+J1t3xzjzamkZwYVn0X9FgpmVNjINttWbWdxc7giI9yBloxySjek9yKiUakVQ8xuspBDal8fJEZJjEBOL3cuNMiSeYCNqQPA6tI6iyVI1AD7+z7nvrqJ0k6+7nxZSAlgOksDldsIHmuy2BTPLONKs+t72P0fKG/KVipjF9cvlbHRbpW6UFJsYbUiyvHIzC+70mkPDIS6d9OQPDpMWo86RFFxEk6304YXrAM74JwydM/jsnET5bhZhifX8aaP99xaAcN5D3HqWPnYApeqqGBSK4XmAzdxakDq6ymm3+5Z5BQIDAQAB";
+#else
     public const string MovieListManifestKey = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAn9oH6UpxDe3c/EWktNAbNvu9I9EOVjEW4VsEvSYgmEEmWb9Bn2NyMpWyUkG5QsEOHEO+3DQfCS5XN81BKOvsnHJst/1od7ZBp2lXS0Sr0QAAQY0FDZvQ6hnSamDPcw81y6q2NNNnynjLB9z9+AoyW3bEo/DRhBpbqOGHJgOD+rNbOTClSoreH1TggttLyEcDgN/nI7rc3QCSiE7helDgZLOOgmjBdILPZIDxg1XQM5SmPOOry0gcawh2B4Pp2ciQ3p5OuUzVYNG503+rlPUIoZ1BIZkTCnx8ezYJCXXhmMxXQwcpMVnNwmShr/Kzf+J3OehTusS0S332mk3tQAqvlwIDAQAB";
     public const string BinderManifestKey = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsZLU4Dg9y7jpHxm2NWh9MFR38L3EIGb+HtEaWdLXq+3DdU4bgpd3K/WcNNTqo6BcMNO5HUqrPMUYsJQckGLKh4dboQFs5V3I6IM2yO/zByNmJD2E3X58DDQM6uu+jEuFfSlK3G5qhsoMGlyNO6bcw1B/wg9za9pPbPM/i0c23Flp+kPaGzdv4P3vzqNVbICGL0hF7UveUScGkQcfB+nnle64pFa87tp0DBkSAq5LgWotDJXcVTBmmZSWbdOM9vAQfpE73ewOEkBLvutbBuuOXRw7MoTPnyUnXqA4djdvuNT2xO97dGNkry3fPopz8Ic1C+gYso8969Lwu9kHa1nyMQIDAQAB";
+#endif
     private const string RegistryBase = @"Software\ExtensionHubTests";
 
     public readonly string Root = Directory.CreateTempSubdirectory("hub-tests-").FullName;
@@ -106,6 +112,7 @@ internal sealed class TestWorld : IDisposable
         Env = new HubEnvironment
         {
             LocalAppData = local,
+            OtherChannelRoots = [Path.Combine(local, "OtherChannelHub")],
             Programs = Path.Combine(Root, "Programs"),
             UserProfile = profile,
             Desktop = Path.Combine(profile, "Desktop"),

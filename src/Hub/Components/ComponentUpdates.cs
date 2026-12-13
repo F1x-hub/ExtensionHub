@@ -8,7 +8,7 @@ using Microsoft.Win32;
 internal static partial class Program
 {
     private const string SuiteUninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{E24DC812-7575-4827-9BD8-5571A5E2D2F3}_is1";
-    private const string ComponentRecoveryRunOnceName = "MovieListComponentRecovery";
+    private const string ComponentRecoveryRunOnceName = "MovieListComponentRecovery" + Channel.NameTag;
     private static string ComponentRoot => Path.Combine(StateDir(Products.MovieList), "components");
     private static string ComponentStatePath => Path.Combine(ComponentRoot, "operation.json");
     private static string ComponentWork(string id) => Path.Combine(ComponentRoot, id);
@@ -194,6 +194,9 @@ internal static partial class Program
         if (id is not ("updater" or "mediaPlayerSuite") || !Guid.TryParse(operationId, out var parsed)
             || text is null || signature is null)
             return ErrorResponse("COMPONENT_REQUEST_INVALID", "Invalid component request.");
+        // The media player is one per machine and belongs to the release hub.
+        if (Channel.IsTest && id == "mediaPlayerSuite")
+            return ErrorResponse("COMPONENT_NOT_AVAILABLE", "A test hub does not install the media player.");
         install = install && id == "mediaPlayerSuite";
         operationId = parsed.ToString("D");
         var product = Products.MovieList;
@@ -645,12 +648,24 @@ internal static partial class Program
             var output = probe.StandardOutput.ReadToEndAsync();
             if (!probe.WaitForExit(10000)) { probe.Kill(entireProcessTree: true); return false; }
             if (probe.ExitCode != 0 || !output.Wait(1000) || output.Result.Length > 8192) return false;
-            using var json = JsonDocument.Parse(output.Result);
+            return ProbeAnswerMatches(output.Result, expectedVersion);
+        }
+        catch { return false; }
+    }
+
+    internal static bool ProbeAnswerMatches(string answer, string expectedVersion)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(answer);
             return json.RootElement.GetProperty("productId").GetString() == "movielist"
                 && json.RootElement.GetProperty("componentId").GetString() == "updater"
                 && json.RootElement.GetProperty("version").GetString() is string version
                 && ComponentCatalogValidator.CompareVersions(version, expectedVersion) == 0
-                && json.RootElement.GetProperty("componentProtocolVersion").GetInt32() == 1;
+                && json.RootElement.GetProperty("componentProtocolVersion").GetInt32() == 1
+                // Hubs 1.x do not name themselves. A hub 2 does: a hub built for
+                // the other channel is never taken as a new version of this one.
+                && (!json.RootElement.TryGetProperty("hubId", out var hubId) || hubId.GetString() == HubId);
         }
         catch { return false; }
     }

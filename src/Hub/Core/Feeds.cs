@@ -5,7 +5,7 @@ using System.Text.Json;
 // in the product table; an extension never passes an address or a key.
 internal static partial class Program
 {
-    internal const string HubId = "extension-hub";
+    internal const string HubId = Channel.HubId;
     internal const string HubRepository = "F1x-hub/ExtensionHub";
     internal const string HubAssetName = "ExtensionHubSetup.exe";
     internal static string HubLatestRoot => $"https://github.com/{HubRepository}/releases/latest/download/";

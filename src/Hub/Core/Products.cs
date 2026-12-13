@@ -45,31 +45,32 @@ internal static class Products
     {
         Id = "movielist",
         Name = "MovieList",
-        ExtensionId = "dgdejomdgiabgcfijcdhjefijdfiemhd",
-        HostName = "com.movielist.updater",
+        ExtensionId = Channel.MovieListExtensionId,
+        HostName = "com.movielist.updater" + Channel.HostSuffix,
         StateFolder = "MovieListExtensionUpdater",
         WorkFolderName = ".movielist-updater",
         MutexName = @"Global\MovieListExtensionUpdater.Apply",
-        RunOnceName = "MovieListExtensionUpdaterRecovery",
+        RunOnceName = "MovieListExtensionUpdaterRecovery" + Channel.NameTag,
         ArchivePrefix = "MovieList-extension-",
         ReleaseRepository = "F1x-hub/MovieListExtension",
         MirrorLatestRoot = "https://movielistdb-13208-updates.web.app/updates/latest/",
         MirrorAssetUrl = "https://movielistdb-13208-updates.web.app/updates/latest/MovieList-extension-latest.zip",
         DefaultFolder = Path.Combine("MovieList", "Extension"),
         Legacy = true,
-        HasComponents = true
+        // The media player is one per machine: a test hub leaves it to the release hub.
+        HasComponents = !Channel.IsTest
     };
 
     public static readonly Product Binder = new()
     {
         Id = "binder",
         Name = "Binder",
-        ExtensionId = "gjbcclblodnhenbfjgfbbjhdmmmpenfh",
-        HostName = "com.binder.updater",
+        ExtensionId = Channel.BinderExtensionId,
+        HostName = "com.binder.updater" + Channel.HostSuffix,
         StateFolder = Path.Combine("ExtensionHub", "products", "binder"),
         WorkFolderName = ".binder-updater",
         MutexName = @"Global\ExtensionHub.binder.Apply",
-        RunOnceName = "ExtensionHubRecovery.binder",
+        RunOnceName = "ExtensionHubRecovery.binder" + Channel.NameTag,
         ArchivePrefix = "Binder-extension-",
         ReleaseRepository = "F1x-hub/Binder",
         DefaultFolder = Path.Combine("Binder", "Extension"),

@@ -1,0 +1,15 @@
+{
+  "note": "Manifest keys of test builds of the extensions. Public keys only: an unpacked extension needs nothing else. The ids are what Chrome derives from the keys; a test hub (HubChannel=test) knows the products by these ids.",
+  "products": {
+    "binder": {
+      "extensionId": "bheapicpgfeplgbnegngjchaipihndch",
+      "hostName": "com.binder.updater.test",
+      "manifestKey": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoWyKcR1a/teeRIp4EP5vmodKHqXr34C9VEMHxVFt2n5+J1t3xzjzamkZwYVn0X9FgpmVNjINttWbWdxc7giI9yBloxySjek9yKiUakVQ8xuspBDal8fJEZJjEBOL3cuNMiSeYCNqQPA6tI6iyVI1AD7+z7nvrqJ0k6+7nxZSAlgOksDldsIHmuy2BTPLONKs+t72P0fKG/KVipjF9cvlbHRbpW6UFJsYbUiyvHIzC+70mkPDIS6d9OQPDpMWo86RFFxEk6304YXrAM74JwydM/jsnET5bhZhifX8aaP99xaAcN5D3HqWPnYApeqqGBSK4XmAzdxakDq6ymm3+5Z5BQIDAQAB"
+    },
+    "movielist": {
+      "extensionId": "gdihjhjjcjcfneoahgfjghjbbkchjfoa",
+      "hostName": "com.movielist.updater.test",
+      "manifestKey": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1N9XPbdceyExHtTZl7X4qls/0AUM4j2Hv7mmZGKXyRmpqdnH6dFtxmjfh+kaEvbU27dcEZJEaUM+nsBHXwmhzWBPfyOkVRUJLGBRJaU7heRqvkhWMLE+KgD0HxsoQmglkYz3XL9L249TAqDFoPQ7Jswz+KBE45mXGpuVoacMH2VgArneIYw+g+XB+korlmHb4pZQDNkfWnakM+xwSbBErf+pi2AMPXDJD8iR5SqDADhLi4YLETG6gm2jmJg7YTiaTsf6CTj1HuXH+IXaiuQW7EwjXfa0HraPQ1drXz5wnHBDyAT1lhoubjMl1PAtrYJw+bGsU4xslAeNQtab58GNPwIDAQAB"
+    }
+  }
+}

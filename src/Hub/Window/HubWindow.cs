@@ -32,7 +32,7 @@ internal static partial class Program
         public HubWindow(bool installBusy)
         {
             this.installBusy = installBusy;
-            Text = "Extension Hub";
+            Text = "Extension Hub" + Channel.DisplaySuffix;
             Width = 980;
             Height = 760;
             MinimumSize = new Size(720, 540);
@@ -325,7 +325,7 @@ internal static partial class Program
 
         public SetupForm()
         {
-            Text = "Extension Hub";
+            Text = "Extension Hub" + Channel.DisplaySuffix;
             Width = 640;
             Height = 380;
             MinimumSize = new Size(640, 380);
