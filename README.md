@@ -5,9 +5,9 @@ serves several extensions: it replaces an extension folder with a signed release
 rolls back when the replacement is interrupted or when the user asks, and updates
 itself.
 
-The code is hub 2.0.0. It grew out of MovieList Hub 1.2.2, which served one
-extension and is still what MovieList users have installed; no hub 2 has been
-released yet.
+The code is hub 2.0.1. It grew out of MovieList Hub 1.2.2, which served one
+extension and is still what MovieList users have installed. Hub 2.0.0 was
+released on 13 December 2026; 2.0.1 adds the Binder mirror.
 
 ## Products
 
@@ -20,6 +20,7 @@ The extensions the hub knows are rows of one table, `src/Hub/Core/Products.cs`:
 | state | `%LOCALAPPDATA%\MovieListExtensionUpdater` | `%LOCALAPPDATA%\ExtensionHub\products\binder` |
 | work folder next to the extension | `.movielist-updater` | `.binder-updater` |
 | release feed | `update.json`, schema 1 | `update.json`, schema 2 with `productId` and `keyId` |
+| mirror of the latest release | `movielistdb-13208-updates.web.app` | `binder-54fb1-updates.web.app` |
 | release mark `hub-product.json` in the archive | refused when it names another product | required |
 
 A caller is identified only by the origin Chrome puts on the command line. Each
@@ -27,6 +28,13 @@ product has its own host manifest, state folder, lock, signing keys and feed
 address; nothing of one product is read or written while serving the other. The
 hub's own files live in `%LOCALAPPDATA%\ExtensionHub`, with a copy at the place
 where hubs 1.x lived so that their registry entries and shortcuts keep working.
+
+A feed is read from the latest GitHub release of the product and, when GitHub
+does not answer, from the product's mirror (Firebase Hosting,
+`/updates/latest/`). The archive is taken from the addresses the signed feed
+lists in `assetUrls`: the release itself and, at most, the product's own mirror
+(`<product>-extension-latest.zip`). A mirror is trusted no more than GitHub: the
+signature of the feed and the hash of the archive decide.
 
 What keeps two extensions apart:
 
@@ -371,7 +379,6 @@ Not checked live:
 
 ## Not there yet
 
-- Binder has no mirror address.
 - MovieList still talks protocol v1 through its own `UpdateService.js`; the
   shared client is used by Binder only.
 - The daily check that the lock in each extension repository equals the latest

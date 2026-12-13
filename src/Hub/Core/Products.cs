@@ -73,6 +73,10 @@ internal static class Products
         RunOnceName = "ExtensionHubRecovery.binder" + Channel.NameTag,
         ArchivePrefix = "Binder-extension-",
         ReleaseRepository = "F1x-hub/Binder",
+        // Firebase Hosting site of the project binder-54fb1; the Binder release
+        // workflow publishes the latest release there.
+        MirrorLatestRoot = "https://binder-54fb1-updates.web.app/updates/latest/",
+        MirrorAssetUrl = "https://binder-54fb1-updates.web.app/updates/latest/Binder-extension-latest.zip",
         DefaultFolder = Path.Combine("Binder", "Extension"),
         RequiresReleaseMark = true
     };

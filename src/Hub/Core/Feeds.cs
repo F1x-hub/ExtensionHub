@@ -84,6 +84,9 @@ internal static partial class Program
         }
     }
 
+    private static bool IsRefusedFeed(Exception error) =>
+        error is InvalidDataException or JsonException or DecoderFallbackException or NullReferenceException;
+
     private static ProductFeed FetchProductFeed(Product product, CancellationToken cancel)
     {
         Exception? last = null;
@@ -103,7 +106,9 @@ internal static partial class Program
             catch (Exception error) when (error is HttpRequestException or IOException or InvalidDataException
                 or OperationCanceledException or JsonException or DecoderFallbackException or NullReferenceException)
             {
-                last = error;
+                // A feed that was read and refused says more than an address that did
+                // not answer: GitHub's refusal is not replaced by the mirror's 404.
+                if (last is null || !IsRefusedFeed(last) || IsRefusedFeed(error)) last = error;
                 // A release that needs a newer hub is an answer, not an outage.
                 if (error is HubTooOldException) break;
             }

@@ -46,6 +46,8 @@ internal static partial class HubTests
             machine.RewriteUrl(Program.HubLatestRoot + "hub.json"), "hub feed address");
         Same("http://127.0.0.1:47613/movielistdb-13208-updates.web.app/updates/latest/update.json",
             machine.RewriteUrl(movieList.MirrorLatestRoot + "update.json"), "mirror address");
+        Same("http://127.0.0.1:47613/binder-54fb1-updates.web.app/updates/latest/update.json",
+            machine.RewriteUrl(binder.MirrorLatestRoot + "update.json"), "Binder mirror address");
         Check(!movieList.HasComponents, "a test hub does not show the media player");
 
         // The ids come from the manifest keys test builds are made with.

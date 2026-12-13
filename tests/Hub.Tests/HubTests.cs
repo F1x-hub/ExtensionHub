@@ -47,6 +47,7 @@ internal static partial class HubTests
             ("rollback and skipped version", RollbackAndSkip),
             ("expired confirmation keeps the copy", ExpiredConfirmationRollback),
             ("feeds: wrong key, wrong product, stale, hub too old", FeedRules),
+            ("Binder: feed and archive from the mirror", BinderMirror),
             ("archives of another product", ForeignArchives),
             ("archive names", ArchiveNames),
             ("folder rules", FolderRulesChecks),
@@ -375,7 +376,7 @@ internal static partial class HubTests
         Rejected("archive from another repository", change: feed => feed["assetUrl"] = "https://github.com/F1x-hub/MovieListExtension/releases/download/v0.2.1/Binder-extension-0.2.1.zip");
         Rejected("archive under another name", change: feed => feed["assetName"] = "MovieList-extension-0.2.1.zip");
         Rejected("pre-release version", change: feed => feed["version"] = "0.2.1-beta");
-        Rejected("a mirror Binder does not have", change: feed => feed["assetUrls"] = new[] { feed["assetUrl"], Products.MovieList.MirrorAssetUrl });
+        Rejected("the mirror of another product", change: feed => feed["assetUrls"] = new[] { feed["assetUrl"], Products.MovieList.MirrorAssetUrl });
         Rejected("release for a newer hub", change: feed => feed["minHubVersion"] = "9.0.0", error: "HUB_TOO_OLD");
         Same("9.0.0", Text(TestWorld.V2(binder, "check", ("force", true)), "requiredHubVersion"), "the answer names the hub version needed");
         Refused(TestWorld.V2(binder, "apply", ("operationId", Guid.NewGuid().ToString("D")), ("proof", ReadProof(world, binder))), "HUB_TOO_OLD", "apply of a release for a newer hub");
@@ -405,6 +406,43 @@ internal static partial class HubTests
         Program.ExecuteOperation(binder, started.State!.OperationId);
         Same("failed", Journal(binder).Status, "the executor refuses a feed with a foreign signature");
         Same("0.2.0", InstalledVersion(world, binder), "the folder was not touched");
+    }
+
+    private static void BinderMirror()
+    {
+        using var world = new TestWorld();
+        var binder = Products.Binder;
+        Check(binder.MirrorLatestRoot is not null && binder.MirrorAssetUrl is not null, "Binder has a mirror");
+        Check(binder.MirrorAssetUrl!.StartsWith(binder.MirrorLatestRoot!, StringComparison.Ordinal), "the archive lies under the mirror root");
+        Check(Products.All.Select(product => product.MirrorLatestRoot).Distinct().Count() == Products.All.Count, "mirrors differ");
+        Connect(world, binder, "0.2.0");
+        var zip = world.ReleaseZip(binder, "0.2.1");
+        var published = world.Publish(binder, "0.2.1", zip, change: feed => feed["assetUrls"] = new[] { feed["assetUrl"], binder.MirrorAssetUrl });
+
+        // GitHub does not answer: only the mirror has the release.
+        void OnlyMirror(string text, string signature)
+        {
+            FeedServer.Files.Clear();
+            FeedServer.Put(binder.MirrorLatestRoot + "update.json", text);
+            FeedServer.Put(binder.MirrorLatestRoot + "update.json.sig", signature);
+            FeedServer.Put(binder.MirrorAssetUrl, zip);
+        }
+
+        // The mirror is trusted no more than GitHub: the signature decides.
+        var forged = world.Publish(binder, "0.2.1", zip, signer: world.MovieListRsa);
+        OnlyMirror(forged.Text, forged.Signature);
+        var refused = TestWorld.V2(binder, "check", ("force", true));
+        Same("FEED_INVALID", Text(refused, "feedError"), "a mirror feed with a foreign signature");
+        Check(Text(refused, "latestVersion") is null, "a forged mirror feed offers no version");
+
+        OnlyMirror(published.Text, published.Signature);
+        var check = TestWorld.V2(binder, "check", ("force", true));
+        Same("0.2.1", Text(check, "latestVersion"), "the feed came from the mirror");
+        Same(false, Flag(check, "stale"), "a mirror answer is a fresh answer");
+        Same(true, Flag(check, "updateAvailable"), "update offered from the mirror");
+        ApplyV2(world, binder, "0.2.1");
+        Same("awaiting_confirmation", Journal(binder).Status, "the update from the mirror was applied");
+        Same("0.2.1", InstalledVersion(world, binder), "the archive came from the mirror");
     }
 
     private static void ForeignArchives()
