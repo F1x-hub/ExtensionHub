@@ -8,6 +8,10 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The conversation the client tests replay against their fake hub; see ClientContract.cs. -->
+    <None Include="../../contracts/client-v2/*.json" Link="contracts/client-v2/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../src/Hub/ExtensionHub.csproj" />
   </ItemGroup>
 </Project>

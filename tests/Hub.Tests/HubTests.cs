@@ -8,7 +8,7 @@ using System.Text.Json;
 
 // Hub 2: products, protocol v2, folder proof, journals, locks, self-update,
 // migration and uninstall. Every test builds its own TestWorld.
-internal static class HubTests
+internal static partial class HubTests
 {
     private static int checks;
 
@@ -59,7 +59,8 @@ internal static class HubTests
             ("hub file replacement", HubFileReplacement),
             ("migration from hubs 1.x", Migration),
             ("uninstall", UninstallChecks),
-            ("work log", WorkLog)
+            ("work log", WorkLog),
+            ("client contract (v2 scenario)", ClientContract)
         };
         foreach (var (name, body) in tests)
         {

@@ -1,0 +1,17 @@
+{
+  "name": "extension-hub-client",
+  "private": true,
+  "type": "module",
+  "description": "The part of Extension Hub that runs inside an extension: talks to the hub over native messaging protocol v2.",
+  "scripts": {
+    "check": "tsc --noEmit -p tsconfig.json",
+    "test": "node scripts/test.mjs",
+    "build": "node scripts/build.mjs",
+    "verify": "node scripts/verify.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2"
+  }
+}

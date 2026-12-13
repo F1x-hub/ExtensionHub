@@ -11,3 +11,7 @@ node_modules/
 *.key
 # Public verification keys are part of the build.
 !src/Hub/Keys/*.pem
+
+# The client: build output and bundled tests.
+client/dist/
+client/.test-build/
