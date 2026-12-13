@@ -103,8 +103,10 @@ jobs:
           arguments=(--dir "$RUNNER_TEMP/hub-release" --version "$VERSION" --key-id "$HUB_KEY_ID" --keys src/Hub/Keys)
           if [ -n "$PREVIOUS" ]; then arguments+=(--previous "$PREVIOUS"); fi
           node tools/release/make-feed.mjs "${arguments[@]}"
-          echo "feed=$(sha256sum "$RUNNER_TEMP/hub-release/hub.json" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
-          echo "lock=$(sha256sum "$RUNNER_TEMP/hub-release/hub.lock.json" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          # From stdin: given a Windows path, sha256sum escapes the backslashes of
+          # the name and starts the line with one more, which is not a hash.
+          echo "feed=$(sha256sum < "$RUNNER_TEMP/hub-release/hub.json" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          echo "lock=$(sha256sum < "$RUNNER_TEMP/hub-release/hub.lock.json" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
           cat "$RUNNER_TEMP/hub-release/hub.lock.json"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
