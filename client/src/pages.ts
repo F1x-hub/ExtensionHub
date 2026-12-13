@@ -19,6 +19,17 @@ function stateOf(value: unknown): HubState | null {
   return isObject(value) && value.schema === 1 ? (value as unknown as HubState) : null;
 }
 
+/**
+ * The state as a page may show it. Right after an update the storage still
+ * holds what the previous version's worker wrote ("updating", its notice about
+ * the update before this one) until the new worker saves its own: a page of
+ * the new version must not show that, nor dismiss a notice it never showed.
+ */
+function ownStateOf(value: unknown, runningVersion: string): HubState | null {
+  const state = stateOf(value);
+  return state && state.runningVersion === runningVersion ? state : null;
+}
+
 function reasonsOf(value: unknown): BusyReason[] {
   if (!Array.isArray(value)) return [];
   const reasons: BusyReason[] = [];
@@ -36,15 +47,16 @@ export async function sendCommand(command: HubCommand): Promise<HubCommandResult
 }
 
 export async function readState(): Promise<HubState | null> {
-  const stored = await chromeApi().storage.local.get([STATE_KEY]);
-  return stateOf(stored[STATE_KEY]);
+  const api = chromeApi();
+  const stored = await api.storage.local.get([STATE_KEY]);
+  return ownStateOf(stored[STATE_KEY], api.runtime.getManifest().version);
 }
 
 export function watchState(listener: (state: HubState) => void): () => void {
   const api = chromeApi();
   const onChanged = (changes: Record<string, { newValue?: unknown }>, area: string) => {
     if (area !== 'local') return;
-    const state = stateOf(changes[STATE_KEY]?.newValue);
+    const state = ownStateOf(changes[STATE_KEY]?.newValue, api.runtime.getManifest().version);
     if (state) listener(state);
   };
   api.storage.onChanged.addListener(onChanged);

@@ -209,6 +209,23 @@ test('a page sends commands to the client in the worker and watches its state', 
   assert.equal(seen.length, count);
 });
 
+test('a page does not see the state another version of the extension left', async () => {
+  const extension = new Extension();
+  const tab = extension.open('TAB', `${ORIGIN}/app.html`);
+  const left = { schema: 1, runningVersion: '0.1.9', phase: 'updating', lastUpdate: { version: '0.1.9', previousVersion: '0.1.8', at: 1 } };
+  extension.stored.set(HUB_STATE_KEY, left);
+  assert.equal(await inside(tab, () => readHubState()), null);
+
+  const seen: HubState[] = [];
+  const stop = inside(tab, () => watchHubState((state) => seen.push(state)));
+  await tab.api.storage.local.set({ [HUB_STATE_KEY]: { ...left, phase: 'reload_pending' } });
+  assert.equal(seen.length, 0);
+  await tab.api.storage.local.set({ [HUB_STATE_KEY]: { ...left, runningVersion: '0.2.0', phase: 'idle' } });
+  assert.deepEqual(seen.map((state) => [state.runningVersion, state.phase]), [['0.2.0', 'idle']]);
+  assert.equal((await inside(tab, () => readHubState()))?.runningVersion, '0.2.0');
+  stop();
+});
+
 test('outside an extension the helpers say so', async () => {
   await assert.rejects(async () => readHubState(), /extension API is not available/);
   assert.throws(() => createHubClient({ productId: 'binder', hostName: 'com.binder.updater', enabled: true }), /extension API is not available/);

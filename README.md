@@ -73,7 +73,9 @@ hub.attach();
 What it does on its own:
 
 - keeps one state object in `chrome.storage.local` under `extensionHub.state`;
-  pages read it with `readHubState` and `watchHubState` and never talk to the hub;
+  pages read it with `readHubState` and `watchHubState` and never talk to the hub.
+  Both skip a state written by another version of the extension: right after
+  an update the storage still holds what the previous version left;
 - asks the hub for releases every 6 hours (alarm `extension-hub:check`, created
   only when it is missing, first run at a random point of the second half of the
   period), retries a failed check after 1, 2, 5, 10 and 30 minutes, and polls a

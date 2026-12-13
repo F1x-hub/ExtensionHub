@@ -44,12 +44,12 @@ export function sendHubCommand(command: HubCommand): Promise<HubCommandResult | 
   return sendCommand(command);
 }
 
-/** Page. The state the client last saved, or null when it has not run yet. */
+/** Page. The state the client of this version last saved, or null when it has not run yet. */
 export function readHubState(): Promise<HubState | null> {
   return readState();
 }
 
-/** Page. Calls the listener on every change of the state; returns the function that stops it. */
+/** Page. Calls the listener on every change of the state made by this version; returns the function that stops it. */
 export function watchHubState(listener: (state: HubState) => void): () => void {
   return watchState(listener);
 }
