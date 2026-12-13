@@ -228,7 +228,7 @@ extension repository pins:
 Signatures are RSA-PSS with SHA-256 over the bytes of the document, in base64.
 There is no Authenticode signature.
 
-What the repository needs before the first release (none of it exists yet):
+What a release needs in the repository:
 
 - `src/Hub/Keys/hub-1.pem`, the public half of the hub's signing key; a hub built
   without it cannot verify `hub.json`, and `make-feed.mjs` stops.
@@ -339,21 +339,41 @@ Do not start a release-channel build of the hub with no arguments or with
 `--setup` on a machine that has a released hub: the window installs the build
 over it. A build of the test channel installs into its own folder instead.
 
+## Checked live, and what was not
+
+Checked on 13 December 2026 with the test channel on a developer machine: the
+test hub in `%LOCALAPPDATA%\ExtensionHub-Test`, headless Edge with a temporary
+profile, a test build of Binder.
+
+- The window installs the hub, installs Binder from the signed feed into its
+  own folder and writes the release mark and the folder proof.
+- An unpacked extension reads files that changed in its folder after it was
+  loaded; `hello` and `bind` pass; `chrome.runtime.reload()` closes the
+  extension's tabs and the new version reports itself.
+- Updates: by the alarm, by the button, postponed while a page is busy; with
+  auto-update off only the button installs.
+- The hub replaced itself (2.0.0 to 2.0.1 from its own feed) while its window
+  was open: queued by the extension's check, done in under two seconds.
+- `--uninstall` removes the registrations and the shortcut and leaves the files.
+
+Not checked live:
+
+- Everything about hubs 1.x in the field: a 1.2.x hub replacing itself with
+  2.0.0 through a MovieList release, the migration that follows, a manual run
+  over 1.1.4, installing 2.0.0 for Binder next to a 1.2.2 hub, an old
+  `MovieListSetup.exe` after the migration. The test channel cannot repeat
+  them (a 1.x hub uses the real names); they are covered by `tests/Hub.Tests`
+  and `contracts/movielist-v1` only and need a clean Windows (Windows Sandbox).
+- Real Chrome (Chrome 157 does not load an extension from `--load-extension`),
+  two profiles with one folder, a power cut in the middle of a replacement,
+  two products updating in the same minute, the rollback of a broken build,
+  Windows Defender and SmartScreen with the unsigned file.
+
 ## Not there yet
 
-- The hub's own signing key and Binder's key do not exist. Without a hub key the
-  hub does not ask for its feed and does not update itself; without a Binder key
-  no Binder release verifies.
-- Nothing is published: no hub release, no `hub.json`, no Binder release feed.
-- The workflows have never run on GitHub. The `release` environment, its tag
-  rule and its secrets are not set up.
-- The test hub was tried only as a native messaging host started by the smoke
-  test. Its window, a browser talking to it and an update of the test extension
-  from the test feeds were not tried.
 - Binder has no mirror address.
-- The client has run only against the fake browser and the fake hub. Not tried in
-  a real browser: native messaging to a real hub, whether an unpacked extension
-  can read a file that appeared in its folder after it was loaded (the folder
-  proof and the version on disk depend on it), `chrome.runtime.reload()`.
-- No product uses the client yet. The check that the lock in each extension
-  repository equals the latest hub release comes with the extensions' own locks.
+- MovieList still talks protocol v1 through its own `UpdateService.js`; the
+  shared client is used by Binder only.
+- The daily check that the lock in each extension repository equals the latest
+  hub release is not written; each extension checks itself (`hub:check`) and
+  syncs on `repository_dispatch` and once a day.
