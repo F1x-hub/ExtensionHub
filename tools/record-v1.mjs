@@ -29,7 +29,7 @@ if (args['import-catalog'] || args['import-manifest']) {
   process.exit(0);
 }
 if (!args.exe || !args.work) {
-  console.error('Usage: node tools/record-v1.mjs --exe <hub exe> --work <empty temp folder> [--only <group>] [--check]');
+  console.error('Usage: node tools/record-v1.mjs --exe <hub exe> --work <empty temp folder> [--only <group>] [--check [--accept-differences]]');
   process.exit(2);
 }
 
@@ -56,18 +56,34 @@ const hubVersion = JSON.parse(probe.stdout.toString('utf8')).version;
 const catalog = JSON.parse(fs.readFileSync(path.join(inputsDir, 'components.json'), 'utf8'));
 // apply_component cases rely on the catalog not being newer than this hub:
 // a newer catalog would start a real component update.
-const catalogSafe = catalog.components.updater.version === hubVersion;
+const catalogSafe = compareVersions(catalog.components.updater.version, hubVersion) <= 0;
 // apply cases with the signed update.json keep the extension folder at that
 // version or newer, so a request that passes every check ends in
 // UPDATE_NOT_NEWER. Metadata of another release would start a real update.
 const release = JSON.parse(fs.readFileSync(path.join(inputsDir, 'update.json'), 'utf8'));
+
+// Hub 2 answers a v1 client like hub 1.2.2 except for the differences listed,
+// each with its reason, in hub2-differences.json. Fixtures stay as recorded
+// from 1.2.2; a case named there is compared with its "hub2" answer instead.
+const hub2 = args.check && compareVersions(hubVersion, '2.0.0') >= 0;
+const differencesFile = path.join(outDir, 'hub2-differences.json');
+const differences = hub2 ? JSON.parse(fs.readFileSync(differencesFile, 'utf8')) : { cases: {} };
+const answerFields = ['exitCode', 'stderr', 'responses', 'after'];
+const seenDifferences = new Set();
+let differencesChanged = false;
+for (const [id, entry] of Object.entries(differences.cases)) {
+  if (typeof entry.why !== 'string' || entry.why.trim().length < 20) {
+    console.error(`hub2-differences.json: ${id} has no reason`);
+    process.exit(2);
+  }
+}
 
 const machineFields = {};
 let failed = 0;
 for (const group of groups) {
   if (args.only && args.only !== group.name) continue;
   if (group.needsCatalogAtHubVersion && !catalogSafe) {
-    console.error(`SKIPPED ${group.name}: catalog updater ${catalog.components.updater.version} != hub ${hubVersion}`);
+    console.error(`SKIPPED ${group.name}: catalog updater ${catalog.components.updater.version} is newer than hub ${hubVersion}`);
     failed++;
     continue;
   }
@@ -89,11 +105,34 @@ for (const group of groups) {
   if (args.check) {
     const expected = JSON.parse(fs.readFileSync(path.join(outDir, `${group.name}.json`), 'utf8')).cases;
     for (const name of new Set([...expected.map((item) => item.name), ...recorded.map((item) => item.name)])) {
-      const difference = firstDifference(
-        expected.find((item) => item.name === name), recorded.find((item) => item.name === name), '');
+      const id = `${group.name}/${name}`;
+      let wanted = expected.find((item) => item.name === name);
+      let got = recorded.find((item) => item.name === name);
+      const declared = hub2 ? differences.cases[id] : undefined;
+      if (hub2 && wanted && got) {
+        wanted = forHub2(wanted);
+        got = forHub2(got);
+        if (declared) {
+          seenDifferences.add(id);
+          const answer = Object.fromEntries(answerFields.filter((key) => key in got).map((key) => [key, got[key]]));
+          if (args['accept-differences']) {
+            declared.hub2 = answer;
+            differencesChanged = true;
+            continue;
+          }
+          if (firstDifference(wanted, got, '') === null) {
+            failed++;
+            console.error(`STALE ${id}: listed in hub2-differences.json, but the answer equals the v1 recording`);
+            continue;
+          }
+          wanted = { ...wanted, ...(declared.hub2 ?? {}) };
+          for (const key of answerFields) if (!(key in (declared.hub2 ?? {}))) delete wanted[key];
+        }
+      }
+      const difference = firstDifference(wanted, got, '');
       if (difference === null) continue;
       failed++;
-      console.error(`DIFF ${group.name}/${name} at ${difference}`);
+      console.error(`DIFF ${id} at ${difference}`);
     }
     continue;
   }
@@ -110,7 +149,37 @@ if (!args.check && Object.keys(machineFields).length) writeJson(path.join(outDir
     + 'Values depend on the machine (HKLM, the Suite service, its broker) and are recorded as "<machine>".',
   mediaPlayerSuite: machineFields,
 });
+if (hub2 && !args.only) {
+  for (const id of Object.keys(differences.cases)) {
+    if (seenDifferences.has(id)) continue;
+    failed++;
+    console.error(`UNKNOWN ${id}: listed in hub2-differences.json, but there is no such case`);
+  }
+}
+if (differencesChanged) writeJson(differencesFile, differences);
 process.exit(failed ? 1 : 0);
+
+// The differences of hub 2 that apply to every case: its own version number
+// in the three places a v1 answer carries it, the hub id the probe now names,
+// and the backup copy kept next to each journal.
+function forHub2(recorded) {
+  const copy = structuredClone(recorded);
+  const probe = copy.args?.[0] === '--component-probe';
+  for (const response of copy.responses ?? []) {
+    if (!response || typeof response !== 'object') continue;
+    if ('updaterVersion' in response) response.updaterVersion = '<HUB_VERSION>';
+    if ('hubVersion' in response) response.hubVersion = '<HUB_VERSION>';
+    if (response.components?.updater && 'version' in response.components.updater) {
+      response.components.updater.version = '<HUB_VERSION>';
+    }
+    if (probe) {
+      response.version = '<HUB_VERSION>';
+      delete response.hubId;
+    }
+  }
+  if (copy.after?.dataFiles) copy.after.dataFiles = copy.after.dataFiles.filter((name) => !name.endsWith('.bak'));
+  return copy;
+}
 
 // ---------------------------------------------------------------- recording
 
@@ -427,6 +496,16 @@ function parseArgs(list) {
     else { result[name] = value; index++; }
   }
   return result;
+}
+
+function compareVersions(first, second) {
+  const a = first.split('.').map(Number);
+  const b = second.split('.').map(Number);
+  for (let index = 0; index < 4; index++) {
+    const difference = (a[index] ?? 0) - (b[index] ?? 0);
+    if (difference) return difference;
+  }
+  return 0;
 }
 
 // Path of the first value that differs, or null when both are equal.

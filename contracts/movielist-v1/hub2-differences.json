@@ -1,0 +1,359 @@
+{
+  "about": "Every case where hub 2 answers a movielist-v1 client differently from hub 1.2.2, with the reason. tools/record-v1.mjs --check compares a case named here with its \"hub2\" answer and every other case with the 1.2.2 recording. Three differences apply to all cases and are not listed one by one: the hub's own version number (updaterVersion, components.updater.version, the probe's version), the hubId field of the probe, and the *.bak copy kept next to each journal. The \"hub2\" answers are written by --check --accept-differences, which only fills cases already listed here with a reason.",
+  "cases": {
+    "process/origin-without-slash-uppercase-scheme": {
+      "why": "Hub 2 tells products apart by the origin alone, so it accepts exactly one argument of the form chrome-extension://<id>/ and nothing looser. Chrome and Edge always pass that exact form; 1.2.2 also accepted a missing slash and another letter case.",
+      "hub2": {
+        "exitCode": 1,
+        "stderr": "Native host caller origin was not recognized.",
+        "responses": [],
+        "after": {
+          "dataFiles": [
+            "install.json"
+          ],
+          "extensionManifest": {
+            "manifest_version": 3,
+            "name": "MovieList",
+            "version": "1.6.1",
+            "key": "<KEY>"
+          },
+          "updaterFolder": []
+        }
+      }
+    },
+    "request/protocol-version-2": {
+      "why": "Protocol 2 exists in hub 2. A request with protocolVersion 2 gets a v2 answer ({ok, protocolVersion, ...}) instead of PROTOCOL_VERSION_UNSUPPORTED. The request here has no productId, so the v2 answer is a refusal.",
+      "hub2": {
+        "exitCode": 0,
+        "stderr": "",
+        "responses": [
+          {
+            "ok": false,
+            "protocolVersion": 2,
+            "productId": "movielist",
+            "hubVersion": "<HUB_VERSION>",
+            "errorCode": "PRODUCT_MISMATCH",
+            "error": "The request names another product than the caller's origin."
+          }
+        ],
+        "after": {
+          "dataFiles": [
+            "install.json"
+          ],
+          "extensionManifest": {
+            "manifest_version": 3,
+            "name": "MovieList",
+            "version": "1.6.1",
+            "key": "<KEY>"
+          },
+          "updaterFolder": []
+        }
+      }
+    },
+    "request/protocol-checked-before-extension-id": {
+      "why": "Same as request/protocol-version-2: protocolVersion 2 is routed to the v2 handler, which ignores the v1 extensionId field and refuses the request for its missing productId.",
+      "hub2": {
+        "exitCode": 0,
+        "stderr": "",
+        "responses": [
+          {
+            "ok": false,
+            "protocolVersion": 2,
+            "productId": "movielist",
+            "hubVersion": "<HUB_VERSION>",
+            "errorCode": "PRODUCT_MISMATCH",
+            "error": "The request names another product than the caller's origin."
+          }
+        ],
+        "after": {
+          "dataFiles": [
+            "install.json"
+          ],
+          "extensionManifest": {
+            "manifest_version": 3,
+            "name": "MovieList",
+            "version": "1.6.1",
+            "key": "<KEY>"
+          },
+          "updaterFolder": []
+        }
+      }
+    },
+    "status/journal-awaiting-confirmation-expired": {
+      "why": "Hub 2 keeps the recovery copy of the last version the browser confirmed and names it in journal.lastWorking, so the hub window can offer a rollback. 1.2.2 did not record it. The answer to the client is the same.",
+      "hub2": {
+        "exitCode": 0,
+        "stderr": "",
+        "responses": [
+          {
+            "success": true,
+            "configured": true,
+            "installPath": "<EXT>",
+            "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+            "extensionVersion": "1.6.2",
+            "updaterVersion": "<HUB_VERSION>",
+            "componentCapabilities": {
+              "protocolVersion": 1,
+              "signedCatalog": true,
+              "updaterSelfUpdate": true,
+              "mediaPlayerSuite": true,
+              "mediaPlayerInstall": true,
+              "abandonConfirmation": true,
+              "dismissComponent": true
+            },
+            "components": {
+              "extension": {
+                "installed": true,
+                "version": "1.6.2"
+              },
+              "updater": {
+                "installed": true,
+                "version": "<HUB_VERSION>"
+              },
+              "mediaPlayerSuite": "<machine>"
+            },
+            "operation": {
+              "operationId": "11111111-1111-4111-8111-111111111111",
+              "status": "failed",
+              "version": "1.6.2",
+              "installPath": "<EXT>",
+              "errorCode": "CONFIRMATION_EXPIRED",
+              "errorMessage": "The installed version was never confirmed by the browser.",
+              "startedAt": {
+                "$now": -90030
+              },
+              "lastProgressAt": "<now>",
+              "executorPid": 0,
+              "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+              "cleanupPending": false
+            }
+          }
+        ],
+        "after": {
+          "journal": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "status": "failed",
+            "version": "1.6.2",
+            "installPath": "<EXT>",
+            "errorCode": "CONFIRMATION_EXPIRED",
+            "errorMessage": "The installed version was never confirmed by the browser.",
+            "startedAt": {
+              "$now": -90030
+            },
+            "lastProgressAt": "<now>",
+            "executorPid": 0,
+            "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+            "cleanupPending": false,
+            "lastWorking": {
+              "version": "1.6.1",
+              "path": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+              "operationId": "11111111-1111-4111-8111-111111111111"
+            }
+          },
+          "dataFiles": [
+            "install.json",
+            "operation.json"
+          ],
+          "extensionManifest": {
+            "manifest_version": 3,
+            "name": "MovieList",
+            "version": "1.6.2",
+            "key": "<KEY>"
+          },
+          "updaterFolder": [
+            "recovery/11111111-1111-4111-8111-111111111111/manifest.json",
+            "staging/"
+          ]
+        }
+      }
+    },
+    "abandon/reload-version-mismatch": {
+      "why": "Same as status/journal-awaiting-confirmation-expired: after the update is abandoned the journal keeps lastWorking for a rollback from the hub window. The answer to the client is the same.",
+      "hub2": {
+        "exitCode": 0,
+        "stderr": "",
+        "responses": [
+          {
+            "success": true,
+            "status": "failed",
+            "operationId": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "after": {
+          "journal": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "status": "failed",
+            "version": "1.6.2",
+            "installPath": "<EXT>",
+            "errorCode": "RELOAD_VERSION_MISMATCH",
+            "errorMessage": "Chrome did not load the updated folder. Select the folder loaded in Chrome in MovieList Hub.",
+            "startedAt": {
+              "$now": -90
+            },
+            "lastProgressAt": "<now>",
+            "executorPid": 0,
+            "recoveryPath": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+            "cleanupPending": false,
+            "lastWorking": {
+              "version": "1.6.1",
+              "path": "<EXT_PARENT>\\.movielist-updater\\recovery\\11111111-1111-4111-8111-111111111111",
+              "operationId": "11111111-1111-4111-8111-111111111111"
+            }
+          },
+          "dataFiles": [
+            "install.json",
+            "operation.json"
+          ],
+          "extensionManifest": {
+            "manifest_version": 3,
+            "name": "MovieList",
+            "version": "1.6.2",
+            "key": "<KEY>"
+          },
+          "updaterFolder": [
+            "recovery/11111111-1111-4111-8111-111111111111/manifest.json",
+            "staging/"
+          ]
+        }
+      }
+    },
+    "status/component-stale-without-work-folder": {
+      "why": "The journal is a hub self-update to 1.2.3 that stopped. Hub 2 no longer updates itself through the MovieList component journal: it closes such a leftover as succeeded when the running hub is already that version or newer (2.0.0 here) and as failed otherwise. 1.2.2 turned it into recovery_required, which a v1 client can only clear by dismissing it.",
+      "hub2": {
+        "exitCode": 0,
+        "stderr": "",
+        "responses": [
+          {
+            "success": true,
+            "configured": true,
+            "installPath": "<EXT>",
+            "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+            "extensionVersion": "1.6.1",
+            "updaterVersion": "<HUB_VERSION>",
+            "componentCapabilities": {
+              "protocolVersion": 1,
+              "signedCatalog": true,
+              "updaterSelfUpdate": true,
+              "mediaPlayerSuite": true,
+              "mediaPlayerInstall": true,
+              "abandonConfirmation": true,
+              "dismissComponent": true
+            },
+            "components": {
+              "extension": {
+                "installed": true,
+                "version": "1.6.1"
+              },
+              "updater": {
+                "installed": true,
+                "version": "<HUB_VERSION>"
+              },
+              "mediaPlayerSuite": "<machine>"
+            },
+            "componentOperation": {
+              "operationId": "11111111-1111-4111-8111-111111111111",
+              "componentId": "updater",
+              "version": "1.2.3",
+              "status": "succeeded",
+              "updatedAt": "<now>",
+              "install": false,
+              "broker": false
+            }
+          }
+        ],
+        "after": {
+          "componentJournal": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "componentId": "updater",
+            "version": "1.2.3",
+            "status": "succeeded",
+            "updatedAt": "<now>",
+            "install": false,
+            "broker": false
+          },
+          "dataFiles": [
+            "components/operation.json",
+            "install.json"
+          ],
+          "extensionManifest": {
+            "manifest_version": 3,
+            "name": "MovieList",
+            "version": "1.6.1",
+            "key": "<KEY>"
+          },
+          "updaterFolder": []
+        }
+      }
+    },
+    "status/component-stale-without-worker": {
+      "why": "Same as status/component-stale-without-work-folder: a leftover hub self-update journal is closed by comparing versions, not by looking for a worker.",
+      "hub2": {
+        "exitCode": 0,
+        "stderr": "",
+        "responses": [
+          {
+            "success": true,
+            "configured": true,
+            "installPath": "<EXT>",
+            "extensionId": "dgdejomdgiabgcfijcdhjefijdfiemhd",
+            "extensionVersion": "1.6.1",
+            "updaterVersion": "<HUB_VERSION>",
+            "componentCapabilities": {
+              "protocolVersion": 1,
+              "signedCatalog": true,
+              "updaterSelfUpdate": true,
+              "mediaPlayerSuite": true,
+              "mediaPlayerInstall": true,
+              "abandonConfirmation": true,
+              "dismissComponent": true
+            },
+            "components": {
+              "extension": {
+                "installed": true,
+                "version": "1.6.1"
+              },
+              "updater": {
+                "installed": true,
+                "version": "<HUB_VERSION>"
+              },
+              "mediaPlayerSuite": "<machine>"
+            },
+            "componentOperation": {
+              "operationId": "11111111-1111-4111-8111-111111111111",
+              "componentId": "updater",
+              "version": "1.2.3",
+              "status": "succeeded",
+              "updatedAt": "<now>",
+              "install": false,
+              "broker": false
+            }
+          }
+        ],
+        "after": {
+          "componentJournal": {
+            "operationId": "11111111-1111-4111-8111-111111111111",
+            "componentId": "updater",
+            "version": "1.2.3",
+            "status": "succeeded",
+            "updatedAt": "<now>",
+            "install": false,
+            "broker": false
+          },
+          "dataFiles": [
+            "components/11111111-1111-4111-8111-111111111111/input.json",
+            "components/11111111-1111-4111-8111-111111111111/operation.json",
+            "components/operation.json",
+            "install.json"
+          ],
+          "extensionManifest": {
+            "manifest_version": 3,
+            "name": "MovieList",
+            "version": "1.6.1",
+            "key": "<KEY>"
+          },
+          "updaterFolder": []
+        }
+      }
+    }
+  }
+}

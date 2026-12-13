@@ -9,10 +9,9 @@ internal static partial class Program
 {
     private const string SuiteUninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{E24DC812-7575-4827-9BD8-5571A5E2D2F3}_is1";
     private const string ComponentRecoveryRunOnceName = "MovieListComponentRecovery";
-    private static string ComponentRoot => Path.Combine(DataRoot, "components");
+    private static string ComponentRoot => Path.Combine(StateDir(Products.MovieList), "components");
     private static string ComponentStatePath => Path.Combine(ComponentRoot, "operation.json");
     private static string ComponentWork(string id) => Path.Combine(ComponentRoot, id);
-    private static string PermanentUpdater => Path.Combine(DataRoot, "MovieListUpdater.exe");
 
     private sealed class ComponentInput
     {
@@ -60,11 +59,24 @@ internal static partial class Program
     {
         try
         {
-            var catalog = ComponentCatalogValidator.Validate(request.GetProperty("metadataText").GetString()!,
-                request.GetProperty("signature").GetString()!, ReleasePublicKey);
+            var catalog = ValidateMovieListCatalog(request.GetProperty("metadataText").GetString()!,
+                request.GetProperty("signature").GetString()!);
             return new { success = true, components = catalog.Components };
         }
         catch { return ErrorResponse("COMPONENT_CATALOG_INVALID", "Component catalog verification failed."); }
+    }
+
+    // The component catalog belongs to MovieList and is checked only with
+    // MovieList keys; during a key change the current and the next key both pass.
+    private static SignedComponentCatalog ValidateMovieListCatalog(string text, string signature)
+    {
+        InvalidDataException? rejected = null;
+        foreach (var key in SigningKeys.For(Env, Products.MovieList.Id))
+        {
+            try { return ComponentCatalogValidator.Validate(text, signature, key.Pem); }
+            catch (InvalidDataException error) when (error.Message == "Component catalog signature is invalid.") { rejected = error; }
+        }
+        throw rejected ?? new InvalidDataException("Component catalog signature is invalid.");
     }
 
     private static bool ShouldReplaceSetupUpdater(Version runningVersion, Version? installedVersion,
@@ -76,30 +88,39 @@ internal static partial class Program
     {
         var state = ReadComponentOperation();
         if (!IsComponentOperationPending(state) || !Guid.TryParseExact(state!.OperationId, "D", out _)) return;
-        using var mutex = new Mutex(false, UserApplyMutexName);
-        if (!TryAcquireOperationMutex(mutex)) return;
+        using var held = TryProduct(Products.MovieList);
+        if (!held.Held) return;
         try
         {
             if (ReconcileSuiteRepair(state) || state.UpdatedAt > DateTimeOffset.UtcNow.Subtract(StaleOperationAge)
                 || state.Status == "recovery_required" && state.ComponentId != "updater") return;
+            // Hubs 1.x replaced themselves through this journal; hub 2 uses its
+            // own (Self/SelfUpdate.cs). A journal a 1.x worker left behind is
+            // closed by what is installed, and its old worker is not started again.
+            if (state.ComponentId == "updater")
+            {
+                if (ComponentCatalogValidator.CompareVersions(state.Version, InstalledHubVersion()) <= 0) FinishComponent(state, "succeeded");
+                else FinishComponent(state, "failed", "HUB_UPDATE_INTERRUPTED");
+                return;
+            }
             var worker = Path.Combine(ComponentWork(state.OperationId), "worker.exe");
             RejectReparsePoints(ComponentWork(state.OperationId));
             if (!File.Exists(worker)) { FinishComponent(state, "recovery_required", "COMPONENT_WORKER_MISSING"); return; }
             var input = ReadJson<ComponentInput>(Path.Combine(ComponentWork(state.OperationId), "input.json"))
                 ?? throw new InvalidDataException();
-            ComponentCatalogValidator.Validate(input.MetadataText, input.Signature, ReleasePublicKey);
+            ValidateMovieListCatalog(input.MetadataText, input.Signature);
             state.UpdatedAt = DateTimeOffset.UtcNow; WriteJsonAtomic(ComponentStatePath, state);
-            Process.Start(new ProcessStartInfo(worker) { UseShellExecute = false, CreateNoWindow = true,
-                ArgumentList = { "--component-worker", state.OperationId } })?.Dispose();
+            Env.Spawn(new ProcessStartInfo(worker) { UseShellExecute = false, CreateNoWindow = true,
+                ArgumentList = { "--component-worker", state.OperationId } });
         }
         catch { FinishComponent(state, "recovery_required", "COMPONENT_RECOVERY_REQUIRED"); }
-        finally { mutex.ReleaseMutex(); }
     }
 
     private static object GetComponentInventory(InstallConfig config) => new
     {
         extension = new { installed = true, version = ReadCurrentManifestVersion(config.ExtensionPath)?.ToString() },
-        updater = new { installed = File.Exists(PermanentUpdater), version = UpdaterVersion },
+        // The hub itself: the copy at the place hubs 1.x used, or the main copy.
+        updater = new { installed = File.Exists(Env.LegacyExe) || File.Exists(Env.MainExe), version = InstalledHubVersion() },
         mediaPlayerSuite = ReadSuiteInventory()
     };
 
@@ -175,25 +196,31 @@ internal static partial class Program
             return ErrorResponse("COMPONENT_REQUEST_INVALID", "Invalid component request.");
         install = install && id == "mediaPlayerSuite";
         operationId = parsed.ToString("D");
-        using var mutex = new Mutex(false, UserApplyMutexName);
-        if (!TryAcquireOperationMutex(mutex)) return ErrorResponse("UPDATE_IN_PROGRESS", "Another update is running.");
+        var product = Products.MovieList;
+        using var locks = TakeGateAndProduct(product, GateWait, TimeSpan.Zero);
+        if (!locks.Held) return ErrorResponse("UPDATE_IN_PROGRESS", "Another update is running.");
         try
         {
-            var catalog = ComponentCatalogValidator.Validate(text, signature, ReleasePublicKey);
+            var catalog = ValidateMovieListCatalog(text, signature);
             if (!catalog.Components.TryGetValue(id, out var descriptor)) throw new InvalidDataException("Missing component.");
             var current = ReadComponentOperation();
             if (current is not null && ReconcileSuiteRepair(current)) current = ReadComponentOperation();
             if (current?.OperationId == operationId && IsComponentOperationPending(current))
                 return new { success = true, operationId, status = current.Status };
+            // The hub's own update is shown to this client as the "updater"
+            // component under the operation id the client chose.
+            var self = ReadSelfUpdate();
+            if (self?.ClientOperationId == operationId && (IsSelfUpdateRunning(self) || self.Status == "recovery_required"))
+                return new { success = true, operationId, status = self.Status };
             // A recovery_required journal is replaced by an explicit new attempt:
             // re-running the signed Setup is the documented Suite recovery path.
-            if (IsComponentOperationRunning(current))
+            if (IsComponentOperationRunning(current) || IsSelfUpdateRunning(self))
                 return ErrorResponse("UPDATE_IN_PROGRESS", "Another component is running.");
-            var extensionOperation = ReadJson<OperationState>(StatePath);
+            var extensionOperation = ReadJournal(product).State;
             if (extensionOperation is not null && IsExpiredConfirmation(extensionOperation))
             {
-                CloseAwaitingConfirmation(extensionOperation, "CONFIRMATION_EXPIRED", "The installed version was never confirmed by the browser.");
-                extensionOperation = ReadJson<OperationState>(StatePath);
+                CloseAwaitingConfirmation(product, extensionOperation, "CONFIRMATION_EXPIRED", "The installed version was never confirmed by the browser.");
+                extensionOperation = ReadJournal(product).State;
             }
             if (extensionOperation?.Status is "queued" or "downloading" or "replacing" or "awaiting_confirmation"
                 || extensionOperation?.CleanupPending == true)
@@ -203,17 +230,27 @@ internal static partial class Program
             ComponentWorkCache.Prune(ComponentRoot, current is null ? [] : [current.OperationId], DateTimeOffset.UtcNow);
             var work = ComponentWork(operationId);
             if (Directory.Exists(work)) return ErrorResponse("OPERATION_ID_REUSED", "Use a new operation identity.");
+            if (id == "updater")
+            {
+                // The catalog only names the file. It is installed when the
+                // hub's own signed feed lists the same version and SHA-256.
+                var started = StartSelfUpdateFromCatalog(descriptor, operationId);
+                if (started.Ok) return new { success = true, operationId, status = "queued" };
+                return ErrorResponse(started.Code is "HUB_UPDATING" or "PRODUCT_BUSY" ? "UPDATE_IN_PROGRESS"
+                    : started.Code == "HUB_UP_TO_DATE" ? "COMPONENT_NOT_NEWER" : "COMPONENT_REQUEST_REJECTED",
+                    "The component update could not be started.");
+            }
             ProtectUserComponentDirectory(work);
             WriteJsonAtomic(Path.Combine(work, "input.json"), new ComponentInput { ComponentId = id, MetadataText = text, Signature = signature, Install = install });
             var worker = Path.Combine(work, "worker.exe");
-            File.Copy(Environment.ProcessPath ?? throw new IOException("Missing host executable."), worker);
+            File.Copy(Env.ProcessPath.Length > 0 ? Env.ProcessPath : throw new IOException("Missing host executable."), worker);
             var state = new ComponentOperation { OperationId = operationId, ComponentId = id, Version = descriptor.Version, Install = install };
             WriteJsonAtomic(ComponentStatePath, state);
-            using var runOnce = Registry.CurrentUser.CreateSubKey(RecoveryRunOncePath);
-            runOnce.SetValue(ComponentRecoveryRunOnceName, $"\"{worker}\" --component-worker {operationId}");
-            Process.Start(new ProcessStartInfo(worker) {
+            using (var runOnce = Env.CreateUserKey(RunOncePath))
+                runOnce.SetValue("!" + ComponentRecoveryRunOnceName, $"\"{worker}\" --component-worker {operationId}");
+            Env.Spawn(new ProcessStartInfo(worker) {
                 UseShellExecute = false, CreateNoWindow = true,
-                ArgumentList = { "--component-worker", operationId } })?.Dispose();
+                ArgumentList = { "--component-worker", operationId } });
             return new { success = true, operationId, status = "queued" };
         }
         catch (Exception error)
@@ -221,7 +258,6 @@ internal static partial class Program
             return ErrorResponse(error is ComponentFailure failure ? failure.Code : "COMPONENT_REQUEST_REJECTED",
                 "The component update could not be started.");
         }
-        finally { mutex.ReleaseMutex(); }
     }
 
     private sealed class ComponentFailure(string code) : IOException(code) { public string Code { get; } = code; }
@@ -233,8 +269,7 @@ internal static partial class Program
             throw new ComponentFailure("UPDATER_UPGRADE_REQUIRED");
         if (id == "updater")
         {
-            var installedVersion = ReadUpdaterVersion(PermanentUpdater)?.ToString() ?? UpdaterVersion;
-            if (ComponentCatalogValidator.CompareVersions(descriptor.Version, installedVersion) <= 0)
+            if (ComponentCatalogValidator.CompareVersions(descriptor.Version, InstalledHubVersion()) <= 0)
                 throw new ComponentFailure("COMPONENT_NOT_NEWER");
             return;
         }
@@ -260,7 +295,7 @@ internal static partial class Program
         {
             using var output = Console.OpenStandardOutput();
             output.Write(JsonSerializer.SerializeToUtf8Bytes(new { productId = "movielist", componentId = "updater",
-                version = UpdaterVersion, protocolVersion = 1, componentProtocolVersion = 1 }, JsonOptions));
+                version = UpdaterVersion, protocolVersion = 1, componentProtocolVersion = 1, hubId = HubId }, JsonOptions));
             output.Flush();
             return true;
         }
@@ -274,27 +309,27 @@ internal static partial class Program
 
     private static int ExecuteComponentOperation(string id)
     {
-        using var mutex = new Mutex(false, UserApplyMutexName);
-        var acquired = false;
+        using var held = TakeProduct(Products.MovieList, TimeSpan.FromSeconds(30));
+        if (!held.Held) return 1;
         try
         {
-            acquired = WaitForOperationMutex(mutex, TimeSpan.FromSeconds(30));
-            if (!acquired) return 1;
             var state = ReadComponentOperation() ?? throw new InvalidDataException("Missing component journal.");
             if (state.OperationId != id || !IsComponentOperationPending(state)) return 0;
             var work = ComponentWork(id);
             RejectReparsePoints(work);
             var expectedWorker = Path.Combine(work, "worker.exe");
-            if (!string.Equals(Path.GetFullPath(Environment.ProcessPath!), expectedWorker, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Invalid worker identity.");
+            if (!Env.IsRunningFrom(expectedWorker)) throw new InvalidDataException("Invalid worker identity.");
             var input = ReadJson<ComponentInput>(Path.Combine(work, "input.json")) ?? throw new InvalidDataException("Missing input.");
-            var catalog = ComponentCatalogValidator.Validate(input.MetadataText, input.Signature, ReleasePublicKey);
+            var catalog = ValidateMovieListCatalog(input.MetadataText, input.Signature);
             if (state.ComponentId != input.ComponentId || !catalog.Components.TryGetValue(input.ComponentId, out var descriptor)
                 || state.Version != descriptor.Version) throw new InvalidDataException("Journal mismatch.");
             var candidate = Path.Combine(work, descriptor.AssetName);
-            // A previous crash after the rename is recovered through the signed probe.
-            if (input.ComponentId == "updater" && ProbeUpdater(PermanentUpdater, descriptor.Version))
+            // Hub 2 never queues itself here; only a journal of a hub 1.x can
+            // name the updater, and it is closed by what is installed.
+            if (input.ComponentId == "updater")
             {
+                if (ComponentCatalogValidator.CompareVersions(descriptor.Version, InstalledHubVersion()) > 0)
+                    throw new ComponentFailure("HUB_UPDATE_INTERRUPTED");
                 FinishComponent(state, "succeeded");
                 return 0;
             }
@@ -354,14 +389,6 @@ internal static partial class Program
             // Component downloads are allowed up to 1 GiB and never use a mirror.
             DownloadComponentFile(descriptor, candidate);
             ValidateComponentActivation(input.ComponentId, descriptor, input.Install);
-            if (input.ComponentId == "updater")
-            {
-                if (!ProbeUpdater(candidate, descriptor.Version)) throw new ComponentFailure("UPDATER_PROBE_FAILED");
-                SetComponentPhase(state, "replacing");
-                ReplaceUpdaterFile(candidate, PermanentUpdater, Path.Combine(work, "previous.exe"),
-                    path => ProbeUpdater(path, descriptor.Version));
-            }
-            else
             {
                 var suite = ReadSuiteInventory();
                 state.WasRunning = suite.Running;
@@ -388,7 +415,6 @@ internal static partial class Program
                 error is ComponentFailure f ? f.Code : "COMPONENT_EXECUTION_FAILED");
             return 1;
         }
-        finally { if (acquired) mutex.ReleaseMutex(); }
     }
 
     // Maps the broker phase onto the journal statuses the extension understands
@@ -459,9 +485,9 @@ internal static partial class Program
 
     internal static object DismissComponentOperationCore(string? operationId)
     {
-        using var mutex = new Mutex(false, UserApplyMutexName);
-        if (!TryAcquireOperationMutex(mutex)) return ErrorResponse("UPDATE_IN_PROGRESS", "A component worker is running.");
-        try
+        using var held = TryProduct(Products.MovieList);
+        if (!held.Held) return ErrorResponse("UPDATE_IN_PROGRESS", "A component worker is running.");
+        if (DismissSelfUpdate(operationId) is { } hubAnswer) return hubAnswer;
         {
             var state = ReadComponentOperation();
             if (state is null || state.OperationId != operationId || state.Status is not ("recovery_required" or "failed"))
@@ -482,7 +508,6 @@ internal static partial class Program
             FinishComponent(state, "dismissed", state.ErrorCode);
             return new { success = true, operationId = state.OperationId, status = "dismissed" };
         }
-        finally { mutex.ReleaseMutex(); }
     }
 
     private static void SetComponentPhase(ComponentOperation state, string status)
@@ -498,10 +523,13 @@ internal static partial class Program
         state.ErrorCode = errorCode;
         SetComponentPhase(state, status);
         if (status == "recovery_required") return;
-        using var key = Registry.CurrentUser.OpenSubKey(RecoveryRunOncePath, writable: true);
-        var command = key?.GetValue(ComponentRecoveryRunOnceName) as string;
-        if (command?.EndsWith(state.OperationId, StringComparison.Ordinal) == true)
-            key!.DeleteValue(ComponentRecoveryRunOnceName, throwOnMissingValue: false);
+        using var key = Env.OpenUserKey(RunOncePath, writable: true);
+        // Hubs 1.x wrote the value without "!"; both spellings are removed.
+        foreach (var name in new[] { "!" + ComponentRecoveryRunOnceName, ComponentRecoveryRunOnceName })
+        {
+            if ((key?.GetValue(name) as string)?.EndsWith(state.OperationId, StringComparison.Ordinal) == true)
+                key!.DeleteValue(name, throwOnMissingValue: false);
+        }
         ComponentWorkCache.Prune(ComponentRoot, [state.OperationId], DateTimeOffset.UtcNow);
     }
 
@@ -571,7 +599,7 @@ internal static partial class Program
             {
                 using var header = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);
                 header.CancelAfter(TimeSpan.FromSeconds(15));
-                using var response = client.GetAsync(descriptor.AssetUrl, HttpCompletionOption.ResponseHeadersRead, header.Token).GetAwaiter().GetResult();
+                using var response = client.GetAsync(Env.RewriteUrl(descriptor.AssetUrl), HttpCompletionOption.ResponseHeadersRead, header.Token).GetAwaiter().GetResult();
                 response.EnsureSuccessStatusCode();
                 if (response.Content.Headers.ContentLength is long length && length != descriptor.Size) throw new InvalidDataException("Size mismatch.");
                 using var source = response.Content.ReadAsStream();
@@ -602,9 +630,13 @@ internal static partial class Program
         throw new IOException("Component download failed.", last);
     }
 
+    // Asks an executable who it is. The answer keeps the shape hubs 1.x expect
+    // (productId "movielist", componentId "updater"): a 1.x hub probes hub 2
+    // with exactly these checks before it lets it replace itself.
     private static bool ProbeUpdater(string executable, string expectedVersion)
     {
         if (!File.Exists(executable)) return false;
+        if (Env.ProbeOverride is not null) return Env.ProbeOverride(executable, expectedVersion);
         try
         {
             using var probe = Process.Start(new ProcessStartInfo(executable) { UseShellExecute = false, CreateNoWindow = true,
@@ -630,6 +662,7 @@ internal static partial class Program
         Directory.CreateDirectory(Path.GetDirectoryName(permanent)!);
         var staged = Path.Combine(Path.GetDirectoryName(permanent)!, ".updater-replacement-" + Guid.NewGuid().ToString("N"));
         var rollback = staged + ".rollback";
+        var existed = File.Exists(permanent);
         File.Copy(candidate, staged);
         try
         {
@@ -646,7 +679,9 @@ internal static partial class Program
         {
             try
             {
-                if (File.Exists(backup))
+                // A first copy that fails its probe must not stay in place.
+                if (!existed) RetryFileMutation(() => { if (File.Exists(permanent)) File.Delete(permanent); });
+                else if (File.Exists(backup))
                 {
                     File.Copy(backup, rollback);
                     RetryFileMutation(() => {

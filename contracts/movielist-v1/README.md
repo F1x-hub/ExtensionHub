@@ -69,8 +69,8 @@ Placeholders:
 `HOST_REQUEST_FAILED`). Only `errorCode` is part of the contract there.
 
 `updaterVersion` and `components.updater.version` are `1.2.2` in every `status`
-answer because that is the recorded hub. A later hub reports its own version; that
-is the one expected difference.
+answer because that is the recorded hub. A later hub reports its own version; see
+"A hub 2 and later" below for what else may differ.
 
 ## What status does
 
@@ -129,6 +129,45 @@ The first form rewrites the fixtures and is only for a released MovieList Hub 1.
 The second writes nothing: it runs the same cases against any hub executable and
 lists every case whose answer or `after` state differs. The executable has to be a
 single file (the `dotnet publish` output).
+
+## A hub 2 and later
+
+The fixtures stay those of 1.2.2 and are never re-recorded from a newer hub. When
+the checked executable reports version 2.0.0 or later, `--check` allows it two
+kinds of difference.
+
+Everywhere, without a list:
+
+- `updaterVersion`, `hubVersion`, `components.updater.version` and the `version` of
+  the `--component-probe` answer are the hub's own version;
+- the probe answer has no `hubId`;
+- every journal has a backup copy next to it (`operation.json.bak`).
+
+Case by case, in `hub2-differences.json`: each entry names a case, says why a hub 2
+answers differently (`why`, a sentence a reader can judge) and holds the answer a
+hub 2 gives (`hub2`: any of `exitCode`, `stderr`, `responses`, `after`). The check
+compares such a case with the recorded answer overlaid by `hub2`. Seven cases are
+listed:
+
+- an origin in another letter case is refused instead of being accepted;
+- `protocolVersion: 2` gets a v2 answer (two cases);
+- an update whose confirmation expired, or was abandoned, keeps the copy of the
+  previous version for a rollback, so the journal names it (two cases);
+- a leftover journal of an `updater` component update is closed, because the hub
+  no longer updates itself through that journal (two cases).
+
+A released client never sends the first three. In the next two the answer it reads
+is the same and only the journal differs. In the last two it reads `succeeded`
+instead of `recovery_required` for a hub update that had in fact finished.
+
+```
+node tools/record-v1.mjs --exe <hub 2 exe> --work <empty temp folder> --check --accept-differences
+```
+
+rewrites the `hub2` answers of the cases already listed, and of no other case. A
+new difference is added by hand, with its reason, before that command will accept
+it. The check also reports `STALE` for a listed case that answers like 1.2.2 again
+and `UNKNOWN` for a listed case that does not exist.
 
 The tool runs the hub with `USERPROFILE`, `LOCALAPPDATA` and `APPDATA` pointed into
 the work folder, so the data root, the journals and the extension folder are
