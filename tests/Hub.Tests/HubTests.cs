@@ -57,6 +57,7 @@ internal static partial class HubTests
             ("MovieList: update through v1", MovieListV1Cycle),
             ("hub self-update from its own feed", SelfUpdateFromFeed),
             ("hub self-update through the MovieList catalog", SelfUpdateFromCatalog),
+            ("MovieList: the media player through v2", PlayerThroughV2),
             ("hub file replacement", HubFileReplacement),
             ("migration from hubs 1.x", Migration),
             ("uninstall", UninstallChecks),
@@ -1110,6 +1111,12 @@ internal static partial class HubTests
             key.SetValue(null, oldManifest);
         }
         File.WriteAllText(Path.Combine(world.Env.Programs, "MovieList Hub" + Channel.DisplaySuffix + ".lnk"), "old shortcut");
+        // The window data and the previous file of the 1.x self-update.
+        var oldWebView = Path.Combine(world.Env.LegacyRoot, "webview", "EBWebView", "Default");
+        Directory.CreateDirectory(oldWebView);
+        File.WriteAllText(Path.Combine(oldWebView, "Preferences"), "{}");
+        var setupPrevious = Path.Combine(world.Env.LegacyRoot, "setup-previous.exe");
+        File.WriteAllText(setupPrevious, "hub 1.2.1");
 
         Check(Program.NeedsMigration(), "a hub 2 at the old place sees that it has to move");
         Check(!File.Exists(world.Env.MainExe), "nothing at the new place yet");
@@ -1119,6 +1126,7 @@ internal static partial class HubTests
         Same(1, Program.Migrate(), "an interrupted move reports failure");
         Check(!File.Exists(world.Env.MainExe), "no half-installed copy is left");
         Check(Program.IsRegisteredEverywhere(movieList, world.Env.LegacyExe), "the browsers still start the working old copy");
+        Check(Directory.Exists(oldWebView) && File.Exists(setupPrevious), "nothing of the old hub is removed before the move succeeds");
         Check(!Program.NeedsMigration(), "the next attempt waits two minutes");
         world.Offset += TimeSpan.FromMinutes(3);
         Check(Program.NeedsMigration(), "then it is tried again");
@@ -1138,6 +1146,9 @@ internal static partial class HubTests
         Same(installJson, File.ReadAllText(Program.ConfigPath(movieList)), "install.json is untouched");
         Same(journalJson, File.ReadAllText(Program.JournalPath(movieList)), "operation.json is untouched");
         Same("1.6.0", InstalledVersion(world, movieList), "the extension folder is untouched");
+        Check(!Directory.Exists(Path.Combine(world.Env.LegacyRoot, "webview")), "the WebView2 data of the 1.x window is removed");
+        Check(!File.Exists(setupPrevious), "the previous file of the 1.x self-update is removed");
+        Check(File.Exists(oldManifest), "the 1.x host manifest stays");
         Check(!Program.NeedsMigration(), "nothing left to move");
         if (File.Exists(Path.Combine(world.Env.Programs, "Extension Hub" + Channel.DisplaySuffix + ".lnk")))
             Check(!File.Exists(Path.Combine(world.Env.Programs, "MovieList Hub" + Channel.DisplaySuffix + ".lnk")), "the old shortcut is replaced by the new one");

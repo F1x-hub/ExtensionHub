@@ -1,9 +1,12 @@
-# The client and the hub: one conversation, replayed twice
+# The client and the hub: conversations replayed twice
 
-`scenario.json` is a conversation over protocol v2: requests in order, what each
-answer must contain, and the events between them (a folder is connected, a
-release is published, the executor replaces the folder, time passes, a hub
-release is published).
+Each file here except `shapes.json` is a conversation over protocol v2:
+requests in order, what each answer must contain, and the events between them.
+
+- `scenario.json`, Binder: a folder is connected, a release is published, the
+  executor replaces the folder, time passes, a hub release is published.
+- `player.json`, MovieList and its media player: the player is installed or
+  absent, its catalog is published or not, a player update fails.
 
 It is replayed in two places:
 
@@ -12,14 +15,18 @@ It is replayed in two places:
 - `client/test/contract.test.ts` sends them to `client/test/fake-hub.ts`, the fake
   hub every other client test runs on.
 
-So the fake hub cannot drift from the hub where the scenario reaches. The same
-client test also runs the client through an update, an abandoned update and a
-hub update, and fails if the client sends a request (an action with a set of
-fields) the scenario has no step for.
+So the fake hub cannot drift from the hub where the conversations reach. The
+same client test also runs the client through an update, an abandoned update, a
+hub update and player updates, and fails if the client sends a request (an
+action with a set of fields) no conversation has a step for.
 
 `shapes.json` holds the field names of every answer, top level and nested
-objects, recorded from the hub. Both replays compare with it, so the fake hub
-answers with the same fields as the hub, no more and no fewer.
+objects, recorded from the hub; step names are unique across the files. Both
+replays compare with it, so the fake hub answers with the same fields as the
+hub, no more and no fewer.
+
+A test hub leaves the player to the release hub, so on the test channel the hub
+replays `scenario.json` only, and recording needs the release channel.
 
 ## Format
 
@@ -48,7 +55,10 @@ A step with a request:
 An event: `{ "event": "connect", "version": "0.2.0" }`, `publish` (a product
 release of `version`), `executor` (the queued update replaces the folder),
 `clock` (`hours` pass), `publishHub` (a hub feed; without `version` it names the
-running hub).
+running hub), `player` (an installed player of `version`; without it, no
+player), `publishPlayer` (a component catalog with the player `version` and an
+optional `minHubVersion`), `playerFails` (the running player update ends with
+`code`).
 
 ## Changing the protocol
 
@@ -68,5 +78,8 @@ running hub).
 
 The hub window's actions (rollback, skipped version), `RECOVERY_REQUIRED` and
 `CLEANUP_PENDING`, a feed that needs a newer hub, a stale feed with a cached copy,
-a locked product, foreign state of a hub 1.x. The fake hub models them from
-`src/Hub/Protocol/V2.cs` by reading; the hub's own tests cover the hub side.
+a locked product, foreign state of a hub 1.x, the player's progress through
+downloading and installing, a player operation that waits for repair. The fake
+hub models them from `src/Hub/Protocol/V2.cs` and
+`src/Hub/Components/ComponentFeed.cs` by reading; the hub's own tests cover the
+hub side.

@@ -7,27 +7,9 @@ using Microsoft.Win32;
 // update the user asked for, rolls back and resolves a stuck recovery.
 internal static partial class Program
 {
-    internal sealed record ComponentFeed(SignedDocument? Document, SignedComponentCatalog? Catalog, string? Error);
-
-    // The MovieList component catalog (the player). Checked with MovieList
-    // keys only; a catalog that is not published yet is not an error.
-    internal static ComponentFeed FetchComponentCatalog()
-    {
-        try
-        {
-            var document = FetchSignedDocument(Products.MovieList.LatestRoot + "components.json");
-            return new ComponentFeed(document, ValidateMovieListCatalog(document.Text, document.Signature), null);
-        }
-        catch (HttpRequestException error) when (error.StatusCode == System.Net.HttpStatusCode.NotFound)
-        {
-            return new ComponentFeed(null, null, "CATALOG_NOT_PUBLISHED");
-        }
-        catch (Exception error) when (error is HttpRequestException or IOException or InvalidDataException
-            or OperationCanceledException or JsonException)
-        {
-            return new ComponentFeed(null, null, DescribeFeedError(error));
-        }
-    }
+    // The window asks the network every time it refreshes; the answer also
+    // goes to the cache MovieList reads through protocol v2.
+    internal static ComponentFeed FetchComponentCatalog() => GetComponentFeed(TimeSpan.FromSeconds(20), force: true);
 
     // With refresh the feeds are asked again; without it only what is cached
     // is shown, so the window paints at once.

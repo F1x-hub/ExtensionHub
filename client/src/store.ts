@@ -11,7 +11,18 @@ const LOG_LIMIT = 200;
 
 export interface Settings {
   autoUpdate: boolean;
+  /** Components the user does not want updated on their own: false. Missing means true. */
+  componentAutoUpdate: Record<string, boolean>;
 }
+
+export interface FailureCount {
+  version: string;
+  count: number;
+  at: number;
+}
+
+/** A component id as the hub names them ("mediaPlayerSuite"); also keeps "__proto__" out of the maps. */
+export const COMPONENT_ID = /^[A-Za-z][A-Za-z0-9]{0,39}$/;
 
 /** Bookkeeping that pages have no use for. */
 export interface Internal {
@@ -27,12 +38,15 @@ export interface Internal {
   proofTriedAt: number | null;
   /** Reloads onto the files on disk, to notice a reload that changes nothing. */
   reload: { target: string; from: string; count: number; at: number } | null;
-  /** What waits for the pages to finish. */
-  waiting: { what: 'update' | 'reload'; since: number; step: number } | null;
+  /** What waits for the pages to finish; `component` names the component for "component". */
+  waiting: { what: 'update' | 'reload' | 'component'; component?: string; since: number; step: number } | null;
   /** Automatic updates that failed, so the same release is not hammered. */
-  failure: { version: string; count: number; at: number } | null;
+  failure: FailureCount | null;
   /** The operation whose failure is already counted. */
   failedOperationId: string | null;
+  /** The same for each component. */
+  componentFailures: Record<string, FailureCount>;
+  componentFailedOperations: Record<string, string>;
   hubUpdateTriedAt: number | null;
   /** Without a hub: when GitHub was last asked about releases. */
   releaseAskedAt: number | null;
@@ -76,6 +90,7 @@ export function emptyState(productId: string, clientVersion: string, runningVers
     feedError: null,
     checkedAt: null,
     operation: null,
+    components: {},
     phase: 'idle',
     waitingFor: [],
     lastUpdate: null,
@@ -96,6 +111,8 @@ export function emptyInternal(): Internal {
     waiting: null,
     failure: null,
     failedOperationId: null,
+    componentFailures: {},
+    componentFailedOperations: {},
     hubUpdateTriedAt: null,
     releaseAskedAt: null,
   };
@@ -104,6 +121,17 @@ export function emptyInternal(): Internal {
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+
+/** The entries of a stored map whose key is a component id and whose value passes `keep`. */
+function componentMap<T>(value: unknown, keep: (entry: unknown) => entry is T): Record<string, T> {
+  const result: Record<string, T> = {};
+  if (!isObject(value)) return result;
+  for (const [id, entry] of Object.entries(value)) if (COMPONENT_ID.test(id) && keep(entry)) result[id] = entry;
+  return result;
+}
+
+const isFailureCount = (value: unknown): value is FailureCount => isObject(value) && typeof value.version === 'string'
+  && typeof value.count === 'number' && typeof value.at === 'number';
 
 export async function loadMemory(platform: HubPlatform, productId: string, clientVersion: string, enabled: boolean): Promise<Memory> {
   const stored = await platform.storageGet([STATE_KEY, SETTINGS_KEY, INTERNAL_KEY, LOG_KEY]);
@@ -116,13 +144,24 @@ export async function loadMemory(platform: HubPlatform, productId: string, clien
   state.hub = { ...fresh.hub, ...(isObject(state.hub) ? state.hub : {}) };
   if (!Array.isArray(state.waitingFor)) state.waitingFor = [];
 
-  const settings: Settings = { autoUpdate: true };
+  const settings: Settings = { autoUpdate: true, componentAutoUpdate: {} };
   const storedSettings = stored[SETTINGS_KEY];
   if (isObject(storedSettings) && typeof storedSettings.autoUpdate === 'boolean') settings.autoUpdate = storedSettings.autoUpdate;
+  if (isObject(storedSettings))
+    settings.componentAutoUpdate = componentMap(storedSettings.componentAutoUpdate, (entry): entry is boolean => typeof entry === 'boolean');
   state.autoUpdate = settings.autoUpdate;
+  // Pages see the last description until the hub answers; a malformed one is dropped.
+  state.components = componentMap(state.components, isObject) as unknown as HubState['components'];
+  for (const [id, component] of Object.entries(state.components)) {
+    component.autoUpdate = settings.componentAutoUpdate[id] !== false;
+    if (!Array.isArray(component.waitingFor)) component.waitingFor = [];
+  }
 
   const storedInternal = stored[INTERNAL_KEY];
   const internal: Internal = { ...emptyInternal(), ...(isObject(storedInternal) ? (storedInternal as Partial<Internal>) : {}) };
+  internal.componentFailures = componentMap(internal.componentFailures, isFailureCount);
+  internal.componentFailedOperations = componentMap(internal.componentFailedOperations,
+    (entry): entry is string => typeof entry === 'string');
 
   const storedLog = stored[LOG_KEY];
   const log = Array.isArray(storedLog) ? (storedLog.filter(isObject) as LogEntry[]).slice(-LOG_LIMIT) : [];

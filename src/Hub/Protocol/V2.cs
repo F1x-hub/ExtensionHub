@@ -11,6 +11,7 @@ internal static partial class Program
     private static readonly TimeSpan ProofInterval = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan ProofLifetime = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan CheckBudget = TimeSpan.FromSeconds(8);
+    private static readonly TimeSpan ComponentCheckBudget = TimeSpan.FromSeconds(6);
 
     internal static bool IsV2Request(JsonElement request) =>
         request.ValueKind == JsonValueKind.Object
@@ -57,6 +58,8 @@ internal static partial class Program
                 "confirm" => V2Confirm(product, requestId, request),
                 "abandon" => V2Abandon(product, requestId, request),
                 "hub_update" => V2HubUpdate(product, requestId, request),
+                "component_apply" => V2ComponentApply(product, requestId, request),
+                "component_dismiss" => V2ComponentDismiss(product, requestId, request),
                 _ => V2Error(product, requestId, "ACTION_UNSUPPORTED", "Unsupported hub action.")
             };
         }
@@ -115,6 +118,9 @@ internal static partial class Program
         }
         MaintainProduct(product, config);
         MaintainSelfUpdate();
+        // MovieList's component journal lives in its state; a worker that died
+        // is restarted or closed here, as protocol v1 status does.
+        if (product.Legacy) RecoverStaleComponentOperation();
         string? proofFile = null;
         if (placeProof)
         {
@@ -130,13 +136,25 @@ internal static partial class Program
             ("skippedVersion", config.SkippedVersion),
             ("proofFile", proofFile),
             ("operation", V2OperationView(product, config, state)),
-            ("hubUpdate", V2HubUpdateView()));
+            ("hubUpdate", V2HubUpdateView()),
+            // Only the cached catalog: hello and status never wait for the network.
+            ("components", V2Components(product, ReadCachedComponentFeed())));
     }
+
+    // The product's components, today only MovieList's media player. Null for
+    // a product without components, so the field is left out.
+    private static object? V2Components(Product product, ComponentFeed? feed) =>
+        product.HasComponents ? new { mediaPlayerSuite = PlayerView(feed) } : null;
 
     private static Dictionary<string, object?> V2Check(Product product, string? requestId, JsonElement request)
     {
         var force = request.TryGetProperty("force", out var forceElement) && forceElement.ValueKind == JsonValueKind.True;
         var config = LoadConfig(product);
+        // The catalog is asked at the same time as the product feed: the client
+        // waits 20 seconds for the whole answer.
+        var components = product.HasComponents && config is not null
+            ? Task.Run(() => GetComponentFeed(ComponentCheckBudget, force))
+            : null;
         var feed = GetProductFeed(product, CheckBudget, force);
         var hubFeed = GetHubFeed(TimeSpan.FromSeconds(2), force: false);
         var installed = config is null ? null : ReadCurrentManifestVersion(config.ExtensionPath);
@@ -164,7 +182,64 @@ internal static partial class Program
                 latestVersion = hubLatest,
                 updateAvailable = hubLatest is not null && ComponentCatalogValidator.CompareVersions(hubLatest, InstalledHubVersion()) > 0,
                 feedError = hubFeed.Error
-            }));
+            }),
+            ("components", components is null ? null : V2Components(product, components.GetAwaiter().GetResult())));
+    }
+
+    // Starts a media player update (or, with install, the interactive full
+    // Setup). The hub takes the catalog itself; the caller names the
+    // component, an operation id and the version it saw.
+    private static Dictionary<string, object?> V2ComponentApply(Product product, string? requestId, JsonElement request)
+    {
+        if (!product.HasComponents) return V2Error(product, requestId, "COMPONENT_NOT_AVAILABLE", "This product has no components.");
+        if (V2String(request, "componentId") != "mediaPlayerSuite" || !Guid.TryParse(V2String(request, "operationId"), out var operationId))
+            return V2Error(product, requestId, "REQUEST_INVALID", "The component request is incomplete.");
+        var config = LoadConfig(product);
+        if (config is null) return V2Error(product, requestId, "NOT_CONNECTED", "The product is not connected in Extension Hub.");
+        if (IsSelfUpdateRunning()) return V2Error(product, requestId, "HUB_UPDATING", "Extension Hub is updating itself.");
+        var install = request.TryGetProperty("install", out var installElement) && installElement.ValueKind == JsonValueKind.True;
+
+        var wanted = V2String(request, "version");
+        ComponentDescriptor? Player(ComponentFeed feed) =>
+            feed.Catalog?.Components.TryGetValue("mediaPlayerSuite", out var descriptor) == true ? descriptor : null;
+        var catalog = GetComponentFeed(CheckBudget, force: false);
+        if (wanted is not null && Player(catalog) is { } seen && !string.Equals(seen.Version, wanted, StringComparison.Ordinal))
+            catalog = GetComponentFeed(CheckBudget, force: true);
+        var player = Player(catalog);
+        if (catalog.Document is null || player is null)
+            return V2Error(product, requestId, "CATALOG_UNAVAILABLE", "The component catalog is unavailable: " + (catalog.Error ?? "no media player") + ".");
+        if (wanted is not null && !string.Equals(player.Version, wanted, StringComparison.Ordinal))
+            return V2Error(product, requestId, "VERSION_MISMATCH", "The latest media player is not the requested version.");
+
+        // The player is one per machine, but only a browser that loads the
+        // connected folder may start its update: not a dev build of the same id.
+        using (var mutex = TryProduct(product))
+        {
+            if (!mutex.Held) return V2Error(product, requestId, "UPDATE_IN_PROGRESS", "Another update operation is already running.");
+            if (!ConsumeFolderProof(product, config, V2String(request, "proof")))
+                return V2Error(product, requestId, "FOLDER_NOT_LOADED", "The browser loads this extension from another folder. Connect that folder in Extension Hub.");
+        }
+        var result = StartComponent("mediaPlayerSuite", operationId.ToString("D"), catalog.Document.Text, catalog.Document.Signature, install);
+        return result.Ok
+            ? V2Response(product, requestId, true, ("status", result.Status), ("operationId", result.OperationId), ("version", result.Version))
+            : V2Error(product, requestId, result.Code!, result.Message!);
+    }
+
+    // Closes a failed media player operation, or one that waits for repair.
+    private static Dictionary<string, object?> V2ComponentDismiss(Product product, string? requestId, JsonElement request)
+    {
+        if (!product.HasComponents) return V2Error(product, requestId, "COMPONENT_NOT_AVAILABLE", "This product has no components.");
+        var config = LoadConfig(product);
+        if (config is null) return V2Error(product, requestId, "NOT_CONNECTED", "The product is not connected in Extension Hub.");
+        using var mutex = TryProduct(product);
+        if (!mutex.Held) return V2Error(product, requestId, "UPDATE_IN_PROGRESS", "A component worker is running.");
+        if (!ConsumeFolderProof(product, config, V2String(request, "proof")))
+            return V2Error(product, requestId, "FOLDER_NOT_LOADED", "The browser loads this extension from another folder. Connect that folder in Extension Hub.");
+        var operationId = Guid.TryParse(V2String(request, "operationId"), out var parsed) ? parsed.ToString("D") : null;
+        var result = DismissComponentJournal(operationId);
+        return result.Ok
+            ? V2Response(product, requestId, true, ("status", result.Status), ("operationId", result.OperationId))
+            : V2Error(product, requestId, result.Code!, result.Message!);
     }
 
     private static Dictionary<string, object?> V2Bind(Product product, string? requestId, JsonElement request)

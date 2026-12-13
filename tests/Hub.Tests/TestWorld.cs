@@ -88,6 +88,10 @@ internal sealed class TestWorld : IDisposable
     public readonly RSA HubRsa = RSA.Create(2048);
     public TimeSpan Offset = TimeSpan.Zero;
     public bool ProbeAnswer = true;
+    // The media player this machine has: none unless a test installs one. The
+    // real installation and its maintenance service are never asked.
+    public Program.SuiteInventory Suite = new(false, false, null, null, null, null, "absent", false);
+    public Func<object, JsonElement> Broker = _ => throw new IOException("No maintenance service in tests.");
     public HubEnvironment Env { get; }
     private readonly string registryRoot = RegistryBase + @"\" + Guid.NewGuid().ToString("N");
 
@@ -132,6 +136,8 @@ internal sealed class TestWorld : IDisposable
         };
         Env.RewriteUrl = FeedServer.Rewrite;
         Env.ProbeOverride = (_, _) => ProbeAnswer;
+        Env.SuiteOverride = () => Suite;
+        Env.BrokerOverride = request => Broker(request);
         FeedServer.Files.Clear();
         FeedServer.Hits.Clear();
         Program.Env = Env;
@@ -303,7 +309,9 @@ internal sealed class TestWorld : IDisposable
             // Never the real installation, even between two worlds.
             LocalAppData = Path.Combine(Path.GetTempPath(), "hub-tests-idle"),
             RegistryPrefix = RegistryBase + @"\idle\",
-            NameTag = ".idle"
+            NameTag = ".idle",
+            SuiteOverride = () => new(false, false, null, null, null, null, "absent", false),
+            BrokerOverride = _ => throw new IOException("No maintenance service in tests.")
         };
         try { Registry.CurrentUser.DeleteSubKeyTree(registryRoot, throwOnMissingSubKey: false); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { }

@@ -22,6 +22,10 @@ const hub: HubClient = createHubClient({
   hostName: 'com.binder.updater',
   enabled: AUTO_UPDATE_BUILD,
   busyReasons,
+  // Only a product with components (MovieList's media player) needs this:
+  // what a component update would interrupt. Without it busyReasons is asked.
+  componentBusyReasons: async ({ componentId }) =>
+    componentId === 'mediaPlayerSuite' ? await askPages() : [],
   beforeUpdate: async ({ version }) => {
     console.info(`Extension Hub client ${HUB_CLIENT_VERSION}: installing ${version}`);
   },
@@ -44,4 +48,14 @@ export async function describe(): Promise<string> {
   if (state.phase === 'needs_hub') return `Extension Hub: ${state.hub.status}`;
   if (state.updateAvailable) return `Version ${state.latestVersion ?? '?'} is available`;
   return `Version ${state.runningVersion}`;
+}
+
+// A product without components gets an empty map.
+export async function describePlayer(): Promise<string | null> {
+  const player = (await hub.getState()).components.mediaPlayerSuite;
+  if (!player) return null;
+  if (!player.installed) return 'The player is not installed';
+  if (player.operation && player.operation.status !== 'succeeded') return `Player update: ${player.operation.status}`;
+  if (player.updateAvailable) return `Player ${player.latestVersion ?? '?'} is available`;
+  return `Player ${player.version ?? '?'}${player.running ? ` on port ${player.port ?? '?'}` : ''}`;
 }

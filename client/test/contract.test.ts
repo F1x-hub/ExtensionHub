@@ -1,14 +1,17 @@
-// contracts/client-v2/scenario.json is one conversation with the hub. The hub's
-// own tests replay it against the real hub code (tests/Hub.Tests/ClientContract.cs);
-// here it is replayed against the fake hub the client tests run on. So the fake
-// cannot drift from the hub without one of the two replays failing, and the
-// last test checks that the client sends nothing the scenario does not cover.
+// contracts/client-v2/scenario.json (Binder) and player.json (MovieList's media
+// player) are conversations with the hub. The hub's own tests replay them
+// against the real hub code (tests/Hub.Tests/ClientContract.cs); here they are
+// replayed against the fake hub the client tests run on. So the fake cannot
+// drift from the hub without one of the two replays failing, and the last test
+// checks that the client sends nothing the scenarios do not cover.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import playerFile from '../../contracts/client-v2/player.json';
 import scenarioFile from '../../contracts/client-v2/scenario.json';
 import shapesFile from '../../contracts/client-v2/shapes.json';
-import { FakeBrowser, FOLDER, HOST, MINUTE, world } from './fake-chrome';
+import { FakeBrowser, FOLDER, MINUTE, movieWorld, world, type World } from './fake-chrome';
+import type { FakePlayer } from './fake-hub';
 
 interface Step {
   name?: string;
@@ -18,8 +21,18 @@ interface Step {
   event?: string;
   version?: string;
   hours?: number;
+  minHubVersion?: string;
+  code?: string;
 }
-const scenario = scenarioFile as unknown as { protocolVersion: number; productId: string; steps: Step[] };
+interface Scenario {
+  protocolVersion: number;
+  productId: string;
+  steps: Step[];
+}
+const scenarios: Array<[string, Scenario]> = [
+  ['scenario.json', scenarioFile as unknown as Scenario],
+  ['player.json', playerFile as unknown as Scenario],
+];
 // Field names of every answer, recorded from the hub itself (see ClientContract.cs).
 const shapes = shapesFile as unknown as Record<string, Record<string, string[]>>;
 const PROOF_FILE = /^hub-proof-[0-9a-f]{16}\.json$/;
@@ -57,23 +70,46 @@ function at(answer: Record<string, unknown>, path: string): unknown {
   return value;
 }
 
-test('the fake hub answers the contract scenario like the hub', async () => {
-  const w = world();
+/** A world of the scenario's product before anything happened: nothing connected, nothing published. */
+function blankWorld(productId: string): { w: World; player: FakePlayer | null } {
+  let w: World;
+  let player: FakePlayer | null = null;
+  if (productId === 'movielist') {
+    const movie = movieWorld();
+    player = movie.player;
+    player.catalog = null;
+    player.cache = null;
+    movie.hub.installPlayer(player, null);
+    w = movie;
+  } else {
+    w = world();
+  }
   w.product.config = null;
   w.product.feed = null;
   w.product.feedError = 'HTTP_404';
   w.hub.hubFeed = null;
   w.hub.hubFeedError = 'HTTP_404';
-  w.disk.folder(FOLDER).clear();
+  w.disk.folder(w.folder).clear();
+  return { w, player };
+}
+
+async function replay(file: string, scenario: Scenario, differences: string[]): Promise<number> {
+  const { w, player } = blankWorld(scenario.productId);
   const platform = w.browser.worker();
+  const host = w.product.host;
+  const folder = w.folder;
+  const thePlayer = (): FakePlayer => {
+    assert.ok(player, `${file}: the product has no media player`);
+    return player;
+  };
 
   // A proof is read when the hub names its file, the way the client does it:
   // the hub removes the file as soon as the proof is used.
   let folderProof: string | null = null;
   let confirmProof: string | null = null;
-  const nonce = (file: string): string => {
-    const content = w.disk.read(FOLDER, file);
-    assert.ok(content !== null, `${file} is not in the folder`);
+  const nonce = (proofFile: string): string => {
+    const content = w.disk.read(folder, proofFile);
+    assert.ok(content !== null, `${proofFile} is not in the folder`);
     return (JSON.parse(content) as { nonce: string }).nonce;
   };
   const known = (proof: string | null, what: string): string => {
@@ -82,12 +118,17 @@ test('the fake hub answers the contract scenario like the hub', async () => {
   };
 
   let requests = 0;
-  const differences: string[] = [];
   for (const step of scenario.steps) {
     if (step.event) {
       if (step.event === 'connect') {
-        w.disk.setVersion(FOLDER, step.version!);
-        w.hub.connect(w.product, FOLDER);
+        w.disk.setVersion(folder, step.version!);
+        w.hub.connect(w.product, folder);
+      } else if (step.event === 'player') {
+        w.hub.installPlayer(thePlayer(), step.version ?? null);
+      } else if (step.event === 'publishPlayer') {
+        w.hub.publishPlayer(thePlayer(), step.minHubVersion ? { version: step.version!, minUpdaterVersion: step.minHubVersion } : { version: step.version! });
+      } else if (step.event === 'playerFails') {
+        w.hub.componentProgress(thePlayer(), 'failed', step.code!);
       } else if (step.event === 'publish') {
         w.hub.publish(w.product, { version: step.version!, notes: `Test release ${step.version}`, publishedAt: '2026-12-13T10:00:00Z', size: 1000 });
       } else if (step.event === 'executor') {
@@ -111,11 +152,11 @@ test('the fake hub answers the contract scenario like the hub', async () => {
       else fields[key] = value;
     }
     const requestId = `contract-${requests}`;
-    const answer = (await platform.sendNativeMessage(HOST, {
+    const answer = (await platform.sendNativeMessage(host, {
       protocolVersion: scenario.protocolVersion, productId: scenario.productId, requestId, ...fields,
     })) as Record<string, unknown>;
 
-    const where = `step "${step.name}"`;
+    const where = `${file}, step "${step.name}"`;
     assert.deepEqual([answer.protocolVersion, answer.productId, answer.requestId, typeof answer.hubVersion],
       [2, scenario.productId, requestId, 'string'], `${where}: envelope`);
     assert.equal(mismatch(step.answer, answer, 'answer'), null, where);
@@ -133,11 +174,21 @@ test('the fake hub answers the contract scenario like the hub', async () => {
 
     if (typeof answer.proofFile === 'string') folderProof = nonce(answer.proofFile);
     const confirmFile = at(answer, 'operation.confirmProofFile');
-    if (typeof confirmFile === 'string' && w.disk.read(FOLDER, confirmFile) !== null) confirmProof = nonce(confirmFile);
+    if (typeof confirmFile === 'string' && w.disk.read(folder, confirmFile) !== null) confirmProof = nonce(confirmFile);
   }
-  assert.ok(requests >= 50);
+  return requests;
+}
+
+test('the fake hub answers the contract scenarios like the hub', async () => {
+  const differences: string[] = [];
+  let requests = 0;
+  for (const [file, scenario] of scenarios) {
+    const replayed = await replay(file, scenario, differences);
+    assert.ok(replayed >= 30, `${file} was replayed`);
+    requests += replayed;
+  }
   assert.deepEqual(differences, [], 'the fake hub and the hub answer with different fields');
-  assert.equal(Object.keys(shapes).length, requests, 'shapes.json has a step the scenario lost');
+  assert.equal(Object.keys(shapes).length, requests, 'shapes.json has a step the scenarios lost');
 });
 
 function shape(request: Record<string, unknown>): string {
@@ -145,14 +196,14 @@ function shape(request: Record<string, unknown>): string {
   return `${String(request.action)}(${fields.join(',')})`;
 }
 
-test('the client sends only requests the scenario covers', async () => {
-  const covered = new Set(scenario.steps.filter((step) => step.request).map((step) => shape(step.request!)));
+test('the client sends only requests the scenarios cover', async () => {
+  const covered = new Set(scenarios.flatMap(([, scenario]) => scenario.steps.filter((step) => step.request).map((step) => shape(step.request!))));
   const sent = new Set<string>();
-  const collect = (browser: { hub: { calls: Array<{ request: Record<string, unknown> }> } }) => {
-    for (const call of browser.hub.calls) {
+  const collect = (from: World) => {
+    for (const call of from.hub.calls) {
       sent.add(shape(call.request));
       assert.equal(call.request.protocolVersion, 2);
-      assert.equal(call.request.productId, 'binder');
+      assert.equal(call.request.productId, from.product.id);
     }
   };
   const command = (browser: FakeBrowser, name: string) => browser.send({ type: 'extension-hub', command: name });
@@ -191,9 +242,26 @@ test('the client sends only requests the scenario covers', async () => {
   assert.equal(w.hub.count('hub_update'), 1);
   collect(w);
 
+  // MovieList: the player is updated on its own, fails, and the failure is closed.
+  const movie = movieWorld();
+  movie.hub.publishPlayer(movie.player, { version: '0.2.0' });
+  client = movie.start();
+  client.attach();
+  await client.settled();
+  assert.equal(movie.player.journal?.status, 'queued');
+  movie.hub.componentProgress(movie.player, 'failed', 'SUITE_UPDATE_FAILED');
+  await movie.browser.send({ type: 'extension-hub', command: 'dismissComponent', componentId: 'mediaPlayerSuite' });
+  assert.equal(movie.player.journal?.status, 'dismissed');
+  // And installed by the full Setup once it is gone.
+  movie.hub.installPlayer(movie.player, null);
+  await movie.browser.send({ type: 'extension-hub', command: 'updateComponent', componentId: 'mediaPlayerSuite', install: true });
+  assert.equal(movie.player.journal?.install, true);
+  collect(movie);
+
   assert.deepEqual([...sent].sort(), [
     'abandon(operationId,proof,reason)', 'apply(operationId,proof,version)', 'bind(proof)', 'check()', 'check(force)',
+    'component_apply(componentId,install,operationId,proof,version)', 'component_dismiss(componentId,operationId,proof)',
     'confirm(operationId,proof,version)', 'hello()', 'hub_update(operationId)', 'status()',
   ]);
-  for (const request of sent) assert.ok(covered.has(request), `the scenario has no request like ${request}`);
+  for (const request of sent) assert.ok(covered.has(request), `the scenarios have no request like ${request}`);
 });

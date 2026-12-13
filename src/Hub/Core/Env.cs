@@ -40,6 +40,10 @@ internal sealed class HubEnvironment
     public Dictionary<string, IReadOnlyList<SigningKey>>? KeyOverride { get; set; }
     // Tests read OneDrive folders from here instead of the real environment.
     public Func<IEnumerable<string>>? OneDriveFoldersOverride { get; set; }
+    // Tests describe the media player instead of reading the machine-wide installation.
+    public Func<Program.SuiteInventory>? SuiteOverride { get; set; }
+    // Tests answer for the player's maintenance service instead of its pipe.
+    public Func<object, System.Text.Json.JsonElement>? BrokerOverride { get; set; }
 
     public string HubRoot => Path.Combine(LocalAppData, "ExtensionHub");
     public string MainExe => Path.Combine(HubRoot, "ExtensionHub.exe");

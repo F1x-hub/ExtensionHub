@@ -18,7 +18,7 @@
          probe prints it and release scripts parse this element. ProductVersion
          must stay exactly X.Y.Z: hubs 1.2.x parse it that way before replacing
          themselves. -->
-    <Version>2.0.1</Version>
+    <Version>2.1.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
   <!-- A test hub says so in its file properties; the release workflow refuses

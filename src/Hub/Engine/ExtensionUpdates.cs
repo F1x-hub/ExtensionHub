@@ -64,6 +64,10 @@ internal static partial class Program
             return EngineResult.Fail("UPDATE_IN_PROGRESS", "Another update operation is already running.");
         if (IsSelfUpdateRunning())
             return EngineResult.Fail("HUB_UPDATING", "A component update is already running.");
+        // A player worker holds this mutex while it runs; between its start and
+        // the moment it takes the mutex, only its journal says so.
+        if (product.Legacy && IsComponentOperationRunning(ReadComponentOperation()))
+            return EngineResult.Fail("UPDATE_IN_PROGRESS", "A component update is already running.");
 
         OperationState? state = null;
         try

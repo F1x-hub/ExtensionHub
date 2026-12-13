@@ -69,9 +69,54 @@ export interface Journal {
   lastWorkingVersion: string | null;
 }
 
+/** components.json: the latest media player. */
+export interface FakeCatalog {
+  version: string;
+  minUpdaterVersion?: string;
+  apiMajor?: number;
+}
+
+export interface ComponentJournal {
+  operationId: string;
+  status: string;
+  version: string;
+  errorCode: string | null;
+  install: boolean;
+  downloadedBytes: number | null;
+  totalBytes: number | null;
+  updatedAt: number;
+}
+
+/** MovieList's media player as the hub reads it from the machine (SuiteInventory), its catalog and journal. */
+export interface FakePlayer {
+  installed: boolean;
+  layoutValid: boolean;
+  version: string | null;
+  brokerAvailable: boolean;
+  running: boolean | null;
+  ready: boolean;
+  port: number | null;
+  /** components.json on the network; null means reading it fails with `catalogFailure`. */
+  catalog: FakeCatalog | null;
+  catalogFailure: string;
+  /** The hub's verified copy on disk. */
+  cache: (FakeCatalog & { checkedAt: number }) | null;
+  journal: ComponentJournal | null;
+  /** Operation ids whose work folder exists. */
+  usedOperations: Set<string>;
+}
+
+interface ComponentFeedView {
+  catalog: FakeCatalog | null;
+  error: string | null;
+  checkedAt: number | null;
+}
+
 export interface FakeProduct {
   id: string;
   host: string;
+  /** Components: only MovieList's hub has one, the media player. Null for a product without components. */
+  player: FakePlayer | null;
   config: { folder: string; bindingVerified: boolean; skippedVersion: string | null } | null;
   feed: FakeFeed | null;
   /** HTTP_404, FEED_INVALID, HUB_TOO_OLD, NETWORK_SLOW ... */
@@ -104,6 +149,9 @@ const SECOND = 1000;
 const PROOF_INTERVAL = 10 * SECOND;
 const PROOF_LIFETIME = 10 * 60 * SECOND;
 const CONFIRMATION_EXPIRY = 24 * 60 * 60 * SECOND;
+const COMPONENT_FEED_AGE = 30 * 60 * SECOND;
+const COMPONENT_PENDING = ['queued', 'downloading', 'replacing', 'installing', 'verifying', 'recovery_required'];
+const COMPONENT_RUNNING = ['queued', 'downloading', 'replacing', 'installing', 'verifying'];
 
 function compare(first: string, second: string): number {
   const a = first.split('.').map(Number);
@@ -141,11 +189,41 @@ export class FakeHub {
 
   addProduct(id: string, host: string): FakeProduct {
     const product: FakeProduct = {
-      id, host, config: null, feed: null, feedError: 'HTTP_404', feedStale: false, feedCheckedAt: null, requiredHubVersion: null,
+      id, host, player: null, config: null, feed: null, feedError: 'HTTP_404', feedStale: false, feedCheckedAt: null, requiredHubVersion: null,
       journal: null, proof: null, foreignState: false, locked: false, folderRefusal: null, executorFails: false,
     };
     this.products.set(host, product);
     return product;
+  }
+
+  /** Gives the product the media player component: absent from the machine, no catalog published. */
+  addPlayer(product: FakeProduct): FakePlayer {
+    product.player = {
+      installed: false, layoutValid: false, version: null, brokerAvailable: false, running: null, ready: false, port: null,
+      catalog: null, catalogFailure: 'CATALOG_NOT_PUBLISHED', cache: null, journal: null, usedOperations: new Set(),
+    };
+    return product.player;
+  }
+
+  /** The player installed by its Setup, its service running on port 3000; null takes it away. */
+  installPlayer(player: FakePlayer, version: string | null, broker = true): void {
+    Object.assign(player, version === null
+      ? { installed: false, layoutValid: false, version: null, brokerAvailable: false, running: null, ready: false, port: null }
+      : { installed: true, layoutValid: true, version, brokerAvailable: broker, running: true, ready: true, port: 3000 });
+  }
+
+  publishPlayer(player: FakePlayer, catalog: FakeCatalog): void {
+    player.catalog = { apiMajor: 1, ...catalog };
+  }
+
+  /** The component worker reports a phase; `succeeded` also installs the version. */
+  componentProgress(player: FakePlayer, status: string, errorCode: string | null = null): void {
+    const journal = player.journal;
+    if (!journal) throw new Error('No component update is running.');
+    journal.status = status;
+    journal.errorCode = errorCode;
+    journal.updatedAt = this.now();
+    if (status === 'succeeded') this.installPlayer(player, journal.version, true);
   }
 
   byHost(host: string): FakeProduct | undefined {
@@ -257,6 +335,8 @@ export class FakeHub {
           proofFile,
           operation: this.operationView(product),
           hubUpdate: this.hubUpdateView(),
+          // Only the cached catalog: hello and status never wait for the network.
+          components: this.componentsView(product, product.player ? this.cachedComponentFeed(product.player) : null),
         });
       }
 
@@ -267,6 +347,8 @@ export class FakeHub {
         // The hub names the time its copy of the feed was read, and calls the
         // copy stale whenever the read behind this answer failed.
         if (latest && !product.feedError && !product.feedStale) product.feedCheckedAt = this.now();
+        const force = request.force === true;
+        const components = product.player && config ? this.componentFeed(product.player, force) : null;
         return respond(true, {
           connected: config !== null,
           installedVersion: installed,
@@ -287,6 +369,7 @@ export class FakeHub {
             updateAvailable: hubLatest !== null && compare(hubLatest, this.version) > 0,
             feedError: this.hubFeedError,
           },
+          components: components ? this.componentsView(product, components) : null,
         });
       }
 
@@ -315,7 +398,9 @@ export class FakeHub {
         if (!this.consumeFolderProof(product, str('proof'))) return notLoaded();
         config.bindingVerified = true;
 
-        // StartApplyCore
+        // StartApplyCore: a player worker holds the product only once it runs; until then its journal says so.
+        if (product.player?.journal && COMPONENT_RUNNING.includes(product.player.journal.status))
+          return error('UPDATE_IN_PROGRESS', 'A component update is already running.');
         const existing = product.journal;
         if (existing?.status === 'recovery_required')
           return error('RECOVERY_REQUIRED', existing.errorMessage ?? 'The previous update requires recovery before another update can start.');
@@ -401,9 +486,133 @@ export class FakeHub {
         return respond(true, { status: 'queued', hubUpdate: this.hubUpdateView() });
       }
 
+      case 'component_apply': {
+        const player = product.player;
+        if (!player) return error('COMPONENT_NOT_AVAILABLE', 'This product has no components.');
+        const operationId = str('operationId');
+        if (str('componentId') !== 'mediaPlayerSuite' || operationId === null || !GUID.test(operationId))
+          return error('REQUEST_INVALID', 'The component request is incomplete.');
+        if (!config) return notConnected();
+        if (this.selfUpdateRuns()) return error('HUB_UPDATING', 'Extension Hub is updating itself.');
+        const install = request.install === true;
+        const wanted = str('version');
+        let feed = this.componentFeed(player, false);
+        if (wanted !== null && feed.catalog && feed.catalog.version !== wanted) feed = this.componentFeed(player, true);
+        const latest = feed.catalog;
+        if (!latest) return error('CATALOG_UNAVAILABLE', `The component catalog is unavailable: ${feed.error ?? 'no media player'}.`);
+        if (wanted !== null && latest.version !== wanted) return error('VERSION_MISMATCH', 'The latest media player is not the requested version.');
+        if (product.locked) return busy();
+        if (!this.consumeFolderProof(product, str('proof'))) return notLoaded();
+
+        // StartComponent
+        const id = operationId.toLowerCase();
+        const current = player.journal;
+        if (current?.operationId === id && COMPONENT_PENDING.includes(current.status))
+          return respond(true, { status: current.status, operationId: id, version: current.version });
+        if ((current && COMPONENT_RUNNING.includes(current.status)) || this.selfUpdateRuns())
+          return error('UPDATE_IN_PROGRESS', 'Another component is running.');
+        this.maintain(product);
+        if (product.journal && ['queued', 'downloading', 'replacing', 'awaiting_confirmation'].includes(product.journal.status))
+          return error('UPDATE_IN_PROGRESS', 'An extension update needs completion.');
+        const rejected = (code: string) => error(code, 'The component update could not be started.');
+        if (latest.minUpdaterVersion !== undefined && compare(this.version, latest.minUpdaterVersion) < 0) return rejected('UPDATER_UPGRADE_REQUIRED');
+        if (latest.apiMajor !== undefined && latest.apiMajor !== 1) return rejected('SUITE_API_UNSUPPORTED');
+        if (!(install && this.needsFullSetup(player))) {
+          if (!player.installed) return rejected('SUITE_NOT_INSTALLED');
+          if (!player.layoutValid) return rejected('SUITE_INSTALLATION_INVALID');
+          if (player.version === null) return rejected('SUITE_MIGRATION_REQUIRED');
+          if (compare(latest.version, player.version) <= 0) return rejected('COMPONENT_NOT_NEWER');
+        }
+        if (player.usedOperations.has(id)) return error('OPERATION_ID_REUSED', 'Use a new operation identity.');
+        player.usedOperations.add(id);
+        player.journal = {
+          operationId: id, status: 'queued', version: latest.version, errorCode: null, install, downloadedBytes: null, totalBytes: null,
+          updatedAt: this.now(),
+        };
+        return respond(true, { status: 'queued', operationId: id, version: latest.version });
+      }
+
+      case 'component_dismiss': {
+        const player = product.player;
+        if (!player) return error('COMPONENT_NOT_AVAILABLE', 'This product has no components.');
+        if (!config) return notConnected();
+        if (product.locked) return error('UPDATE_IN_PROGRESS', 'A component worker is running.');
+        if (!this.consumeFolderProof(product, str('proof'))) return notLoaded();
+        const given = str('operationId');
+        const operationId = given !== null && GUID.test(given) ? given.toLowerCase() : null;
+        const journal = player.journal;
+        if (!journal || journal.operationId !== operationId || (journal.status !== 'failed' && journal.status !== 'recovery_required'))
+          return error('DISMISS_INVALID', 'No matching component operation can be dismissed.');
+        journal.status = 'dismissed';
+        journal.updatedAt = this.now();
+        return respond(true, { status: 'dismissed', operationId: journal.operationId });
+      }
+
       default:
         return error('ACTION_UNSUPPORTED', 'Unsupported hub action.');
     }
+  }
+
+  // ---- the media player (src/Hub/Components/ComponentFeed.cs) ----
+
+  private needsFullSetup(player: FakePlayer): boolean {
+    return !player.installed || !player.layoutValid || player.version === null;
+  }
+
+  private cachedComponentFeed(player: FakePlayer): ComponentFeedView | null {
+    return player.cache ? { catalog: player.cache, error: null, checkedAt: player.cache.checkedAt } : null;
+  }
+
+  /** GetComponentFeed: the cached copy while it is younger than 30 minutes, else the network. */
+  private componentFeed(player: FakePlayer, force: boolean): ComponentFeedView {
+    const cached = player.cache;
+    if (cached && !force) {
+      const age = this.now() - cached.checkedAt;
+      if (age >= 0 && age < COMPONENT_FEED_AGE) return { catalog: cached, error: null, checkedAt: cached.checkedAt };
+    }
+    if (player.catalog) {
+      player.cache = { ...player.catalog, checkedAt: this.now() };
+      return { catalog: player.cache, error: null, checkedAt: player.cache.checkedAt };
+    }
+    return { catalog: cached, error: player.catalogFailure, checkedAt: cached?.checkedAt ?? null };
+  }
+
+  private componentsView(product: FakeProduct, feed: ComponentFeedView | null): Record<string, unknown> | null {
+    const player = product.player;
+    if (!player) return null;
+    const full = this.needsFullSetup(player);
+    const latest = feed?.catalog ?? null;
+    const hubTooOld = latest?.minUpdaterVersion !== undefined && compare(this.version, latest.minUpdaterVersion) < 0;
+    const journal = player.journal;
+    return {
+      mediaPlayerSuite: {
+        installed: player.installed,
+        layoutValid: player.layoutValid,
+        version: player.version,
+        status: !player.installed ? 'absent' : !player.layoutValid ? 'installation_invalid' : player.version === null ? 'migration_required' : 'installed',
+        brokerAvailable: player.brokerAvailable,
+        running: player.running,
+        ready: player.ready,
+        port: player.port,
+        needsFullSetup: full,
+        latestVersion: latest?.version ?? null,
+        updateAvailable: latest !== null && !hubTooOld && !full && (latest.apiMajor === undefined || latest.apiMajor === 1)
+          && compare(latest.version, player.version!) > 0,
+        requiredHubVersion: hubTooOld ? latest.minUpdaterVersion : null,
+        catalogError: feed?.error ?? null,
+        checkedAt: feed?.checkedAt != null ? new Date(feed.checkedAt).toISOString() : null,
+        operation: journal && {
+          operationId: journal.operationId,
+          status: journal.status,
+          version: journal.version,
+          errorCode: journal.errorCode,
+          install: journal.install,
+          downloadedBytes: journal.downloadedBytes,
+          totalBytes: journal.totalBytes,
+          updatedAt: new Date(journal.updatedAt).toISOString(),
+        },
+      },
+    };
   }
 
   private selfUpdateRuns(): boolean {

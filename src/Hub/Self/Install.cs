@@ -119,8 +119,27 @@ internal static partial class Program
                 var moved = IsRegisteredAt(product, Env.LegacyExe);
                 if (moved || registerConnected && !IsRegisteredEverywhere(product, Env.MainExe)) RegisterHost(product);
             }
+            RemoveLegacyLeftovers();
         }
         UpdateShortcuts();
+    }
+
+    // Hubs 1.x kept the WebView2 data of their window and the previous copy of
+    // themselves next to MovieListUpdater.exe; hub 2 uses neither. Everything
+    // else there stays: install.json and state\ are MovieList's, and the copy
+    // of the hub answers registrations a hub 1.x made. A 1.x window that is
+    // still open holds its folder; the next start tries again.
+    private static void RemoveLegacyLeftovers()
+    {
+        TryDeleteFile(Path.Combine(Env.LegacyRoot, "setup-previous.exe"));
+        var webview = new DirectoryInfo(Path.Combine(Env.LegacyRoot, "webview"));
+        try
+        {
+            if (!webview.Exists || (webview.Attributes & FileAttributes.ReparsePoint) != 0) return;
+            webview.Delete(recursive: true);
+            HubLog.Write("legacy.cleaned", ("folder", "webview"));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
     // Brings both copies of the hub to this version. The copy at the old place

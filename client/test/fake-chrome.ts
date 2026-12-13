@@ -5,7 +5,7 @@
 
 import { createClient, type ClientCore } from '../src/client';
 import type { HubClientOptions, HubPlatform, HubState } from '../src/types';
-import { Disk, FakeHub, type FakeProduct } from './fake-hub';
+import { Disk, FakeHub, type FakePlayer, type FakeProduct } from './fake-hub';
 
 export interface Clock {
   now: number;
@@ -196,6 +196,8 @@ export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
 export const FOLDER = 'C:/Users/someone/AppData/Local/Binder/Extension';
 export const HOST = 'com.binder.updater';
+export const MOVIE_FOLDER = 'C:/Users/someone/AppData/Local/MovieList/Extension';
+export const MOVIE_HOST = 'com.movielist.updater';
 
 export interface World {
   clock: Clock;
@@ -203,6 +205,8 @@ export interface World {
   hub: FakeHub;
   product: FakeProduct;
   browser: FakeBrowser;
+  /** The folder the hub manages and the browser loads. */
+  folder: string;
   /** A new service worker with a client in it. Not attached: the test decides. */
   start(overrides?: Partial<HubClientOptions>): ClientCore;
   /** Another browser profile on the same machine. */
@@ -210,22 +214,45 @@ export interface World {
   startIn(browser: FakeBrowser, overrides?: Partial<HubClientOptions>): ClientCore;
 }
 
-/** Binder 0.2.0 connected in a hub 2.0.0; 0.2.0 is the latest release. */
-export function world(): World {
+export interface MovieWorld extends World {
+  player: FakePlayer;
+}
+
+function build(productId: string, host: string, folder: string, version: string): World {
   const clock: Clock = { now: Date.UTC(2026, 11, 13, 12, 0, 0) };
   const disk = new Disk();
   const hub = new FakeHub(disk, () => clock.now);
-  const product = hub.addProduct('binder', HOST);
-  disk.setVersion(FOLDER, '0.2.0');
-  hub.connect(product, FOLDER);
-  hub.publish(product, { version: '0.2.0' });
-  const browser = new FakeBrowser(clock, disk, hub, FOLDER);
+  const product = hub.addProduct(productId, host);
+  disk.setVersion(folder, version);
+  hub.connect(product, folder);
+  hub.publish(product, { version });
+  const browser = new FakeBrowser(clock, disk, hub, folder);
   const startIn = (target: FakeBrowser, overrides: Partial<HubClientOptions> = {}) =>
-    createClient({ productId: 'binder', hostName: HOST, enabled: true, platform: target.worker(), ...overrides });
+    createClient({ productId, hostName: host, enabled: true, platform: target.worker(), ...overrides });
   return {
-    clock, disk, hub, product, browser,
+    clock, disk, hub, product, browser, folder,
     start: (overrides) => startIn(browser, overrides),
-    profile: (folder = FOLDER) => new FakeBrowser(clock, disk, hub, folder),
+    profile: (other = folder) => new FakeBrowser(clock, disk, hub, other),
     startIn,
   };
+}
+
+/** Binder 0.2.0 connected in a hub 2.0.0; 0.2.0 is the latest release. */
+export function world(): World {
+  return build('binder', HOST, FOLDER, '0.2.0');
+}
+
+/**
+ * MovieList 1.8.0 connected in a hub 2.1.0, the latest release; its media
+ * player 0.1.9 is installed with its maintenance service, and 0.1.9 is the
+ * latest player.
+ */
+export function movieWorld(): MovieWorld {
+  const w = build('movielist', MOVIE_HOST, MOVIE_FOLDER, '1.8.0');
+  w.hub.version = '2.1.0';
+  w.hub.hubFeed = { version: '2.1.0' };
+  const player = w.hub.addPlayer(w.product);
+  w.hub.installPlayer(player, '0.1.9');
+  w.hub.publishPlayer(player, { version: '0.1.9' });
+  return { ...w, player };
 }

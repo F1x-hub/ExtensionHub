@@ -43,7 +43,7 @@ internal static partial class Program
         public long? TotalBytes { get; set; }
     }
 
-    private sealed record SuiteInventory(bool Installed, bool LayoutValid, string? InstallPath,
+    internal sealed record SuiteInventory(bool Installed, bool LayoutValid, string? InstallPath,
         string? Version, int? ApiMajor, string? BuildId, string Status, bool BrokerAvailable,
         bool? Running = null, bool Ready = false, string ServiceStatus = "unknown", int? Port = null);
 
@@ -126,6 +126,7 @@ internal static partial class Program
 
     private static SuiteInventory ReadSuiteInventory()
     {
+        if (Env.SuiteOverride is { } described) return described();
         using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
         using var installed = machine.OpenSubKey(SuiteUninstallKey);
         if (installed is null) return new(false, false, null, null, null, null, "absent", false);
@@ -189,19 +190,34 @@ internal static partial class Program
         return StartComponentApplyCore(id, operationId, text, signature, install);
     }
 
-    internal static object StartComponentApplyCore(string? id, string? operationId, string? text, string? signature, bool install)
+    // What starting or dismissing a component operation came to. Protocol v1
+    // and the window turn it into their old answers; protocol v2 into its own.
+    internal sealed record ComponentResult(bool Ok, string? Code = null, string? Message = null,
+        string? OperationId = null, string? Status = null, string? Version = null)
+    {
+        public static ComponentResult Fail(string code, string message) => new(false, code, message);
+    }
+
+    private static object ComponentAnswer(ComponentResult result) => result.Ok
+        ? new { success = true, operationId = result.OperationId, status = result.Status }
+        : ErrorResponse(result.Code!, result.Message!);
+
+    internal static object StartComponentApplyCore(string? id, string? operationId, string? text, string? signature, bool install) =>
+        ComponentAnswer(StartComponent(id, operationId, text, signature, install));
+
+    internal static ComponentResult StartComponent(string? id, string? operationId, string? text, string? signature, bool install)
     {
         if (id is not ("updater" or "mediaPlayerSuite") || !Guid.TryParse(operationId, out var parsed)
             || text is null || signature is null)
-            return ErrorResponse("COMPONENT_REQUEST_INVALID", "Invalid component request.");
+            return ComponentResult.Fail("COMPONENT_REQUEST_INVALID", "Invalid component request.");
         // The media player is one per machine and belongs to the release hub.
         if (Channel.IsTest && id == "mediaPlayerSuite")
-            return ErrorResponse("COMPONENT_NOT_AVAILABLE", "A test hub does not install the media player.");
+            return ComponentResult.Fail("COMPONENT_NOT_AVAILABLE", "A test hub does not install the media player.");
         install = install && id == "mediaPlayerSuite";
         operationId = parsed.ToString("D");
         var product = Products.MovieList;
         using var locks = TakeGateAndProduct(product, GateWait, TimeSpan.Zero);
-        if (!locks.Held) return ErrorResponse("UPDATE_IN_PROGRESS", "Another update is running.");
+        if (!locks.Held) return ComponentResult.Fail("UPDATE_IN_PROGRESS", "Another update is running.");
         try
         {
             var catalog = ValidateMovieListCatalog(text, signature);
@@ -209,16 +225,16 @@ internal static partial class Program
             var current = ReadComponentOperation();
             if (current is not null && ReconcileSuiteRepair(current)) current = ReadComponentOperation();
             if (current?.OperationId == operationId && IsComponentOperationPending(current))
-                return new { success = true, operationId, status = current.Status };
+                return new ComponentResult(true, OperationId: operationId, Status: current.Status, Version: current.Version);
             // The hub's own update is shown to this client as the "updater"
             // component under the operation id the client chose.
             var self = ReadSelfUpdate();
             if (self?.ClientOperationId == operationId && (IsSelfUpdateRunning(self) || self.Status == "recovery_required"))
-                return new { success = true, operationId, status = self.Status };
+                return new ComponentResult(true, OperationId: operationId, Status: self.Status, Version: self.Version);
             // A recovery_required journal is replaced by an explicit new attempt:
             // re-running the signed Setup is the documented Suite recovery path.
             if (IsComponentOperationRunning(current) || IsSelfUpdateRunning(self))
-                return ErrorResponse("UPDATE_IN_PROGRESS", "Another component is running.");
+                return ComponentResult.Fail("UPDATE_IN_PROGRESS", "Another component is running.");
             var extensionOperation = ReadJournal(product).State;
             if (extensionOperation is not null && IsExpiredConfirmation(extensionOperation))
             {
@@ -227,19 +243,19 @@ internal static partial class Program
             }
             if (extensionOperation?.Status is "queued" or "downloading" or "replacing" or "awaiting_confirmation"
                 || extensionOperation?.CleanupPending == true)
-                return ErrorResponse("UPDATE_IN_PROGRESS", "An extension update needs completion.");
+                return ComponentResult.Fail("UPDATE_IN_PROGRESS", "An extension update needs completion.");
             ValidateComponentActivation(id, descriptor, install);
             ProtectUserComponentDirectory(ComponentRoot);
             ComponentWorkCache.Prune(ComponentRoot, current is null ? [] : [current.OperationId], DateTimeOffset.UtcNow);
             var work = ComponentWork(operationId);
-            if (Directory.Exists(work)) return ErrorResponse("OPERATION_ID_REUSED", "Use a new operation identity.");
+            if (Directory.Exists(work)) return ComponentResult.Fail("OPERATION_ID_REUSED", "Use a new operation identity.");
             if (id == "updater")
             {
                 // The catalog only names the file. It is installed when the
                 // hub's own signed feed lists the same version and SHA-256.
                 var started = StartSelfUpdateFromCatalog(descriptor, operationId);
-                if (started.Ok) return new { success = true, operationId, status = "queued" };
-                return ErrorResponse(started.Code is "HUB_UPDATING" or "PRODUCT_BUSY" ? "UPDATE_IN_PROGRESS"
+                if (started.Ok) return new ComponentResult(true, OperationId: operationId, Status: "queued", Version: descriptor.Version);
+                return ComponentResult.Fail(started.Code is "HUB_UPDATING" or "PRODUCT_BUSY" ? "UPDATE_IN_PROGRESS"
                     : started.Code == "HUB_UP_TO_DATE" ? "COMPONENT_NOT_NEWER" : "COMPONENT_REQUEST_REJECTED",
                     "The component update could not be started.");
             }
@@ -254,11 +270,12 @@ internal static partial class Program
             Env.Spawn(new ProcessStartInfo(worker) {
                 UseShellExecute = false, CreateNoWindow = true,
                 ArgumentList = { "--component-worker", operationId } });
-            return new { success = true, operationId, status = "queued" };
+            HubLog.Write("component.start", ("component", id), ("version", descriptor.Version), ("install", install ? "yes" : "no"));
+            return new ComponentResult(true, OperationId: operationId, Status: "queued", Version: descriptor.Version);
         }
         catch (Exception error)
         {
-            return ErrorResponse(error is ComponentFailure failure ? failure.Code : "COMPONENT_REQUEST_REJECTED",
+            return ComponentResult.Fail(error is ComponentFailure failure ? failure.Code : "COMPONENT_REQUEST_REJECTED",
                 "The component update could not be started.");
         }
     }
@@ -491,26 +508,31 @@ internal static partial class Program
         using var held = TryProduct(Products.MovieList);
         if (!held.Held) return ErrorResponse("UPDATE_IN_PROGRESS", "A component worker is running.");
         if (DismissSelfUpdate(operationId) is { } hubAnswer) return hubAnswer;
+        return ComponentAnswer(DismissComponentJournal(operationId));
+    }
+
+    // Closes the component journal named by the operation id. The caller holds
+    // the MovieList mutex, so no worker of that journal is running.
+    private static ComponentResult DismissComponentJournal(string? operationId)
+    {
+        var state = ReadComponentOperation();
+        if (state is null || state.OperationId != operationId || state.Status is not ("recovery_required" or "failed"))
+            return ComponentResult.Fail("DISMISS_INVALID", "No matching component operation can be dismissed.");
+        if (state.ComponentId == "mediaPlayerSuite" && state.Status == "recovery_required")
         {
-            var state = ReadComponentOperation();
-            if (state is null || state.OperationId != operationId || state.Status is not ("recovery_required" or "failed"))
-                return ErrorResponse("DISMISS_INVALID", "No matching component operation can be dismissed.");
-            if (state.ComponentId == "mediaPlayerSuite" && state.Status == "recovery_required")
+            try
             {
-                try
-                {
-                    var broker = BrokerRequest(new { action = "status" });
-                    if (broker.TryGetProperty("operation", out var brokerOperation) && brokerOperation.ValueKind == JsonValueKind.Object
-                        && brokerOperation.GetProperty("operationId").GetString() == state.OperationId
-                        && brokerOperation.GetProperty("status").GetString() is not ("succeeded" or "failed" or "deferred"))
-                        return ErrorResponse("UPDATE_IN_PROGRESS", "The Suite maintenance service is still working.");
-                }
-                catch (Exception error) when (error is IOException or TimeoutException or OperationCanceledException or JsonException or KeyNotFoundException or InvalidOperationException) { }
+                var broker = BrokerRequest(new { action = "status" });
+                if (broker.TryGetProperty("operation", out var brokerOperation) && brokerOperation.ValueKind == JsonValueKind.Object
+                    && brokerOperation.GetProperty("operationId").GetString() == state.OperationId
+                    && brokerOperation.GetProperty("status").GetString() is not ("succeeded" or "failed" or "deferred"))
+                    return ComponentResult.Fail("UPDATE_IN_PROGRESS", "The Suite maintenance service is still working.");
             }
-            state.RecoveryErrorCode ??= state.ErrorCode;
-            FinishComponent(state, "dismissed", state.ErrorCode);
-            return new { success = true, operationId = state.OperationId, status = "dismissed" };
+            catch (Exception error) when (error is IOException or TimeoutException or OperationCanceledException or JsonException or KeyNotFoundException or InvalidOperationException) { }
         }
+        state.RecoveryErrorCode ??= state.ErrorCode;
+        FinishComponent(state, "dismissed", state.ErrorCode);
+        return new ComponentResult(true, OperationId: state.OperationId, Status: "dismissed", Version: state.Version);
     }
 
     private static void SetComponentPhase(ComponentOperation state, string status)
@@ -750,6 +772,7 @@ internal static partial class Program
 
     private static JsonElement BrokerRequest(object request)
     {
+        if (Env.BrokerOverride is { } answer) return answer(request);
         using var pipe = new NamedPipeClientStream(".", "MediaPlayerSuiteUpdates-v1", PipeDirection.InOut,
             PipeOptions.Asynchronous, TokenImpersonationLevel.Impersonation);
         pipe.Connect(1500);

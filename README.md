@@ -5,9 +5,11 @@ serves several extensions: it replaces an extension folder with a signed release
 rolls back when the replacement is interrupted or when the user asks, and updates
 itself.
 
-The code is hub 2.0.1. It grew out of MovieList Hub 1.2.2, which served one
-extension and is still what MovieList users have installed. Hub 2.0.0 was
-released on 13 December 2026; 2.0.1 adds the Binder mirror.
+The code is hub 2.1.0. It grew out of MovieList Hub 1.2.2, which served one
+extension. Hub 2.0.0 was released on 13 December 2026; 2.0.1 adds the Binder
+mirror; 2.1.0 tells MovieList about its media player over protocol v2, so
+MovieList can move to the shared client, and removes what hubs 1.x left in
+their old folder (`webview\`, `setup-previous.exe`).
 
 ## Products
 
@@ -102,6 +104,7 @@ What it does on its own:
 - holds a version back after a failed update for 30 minutes, then 2, 6 and 24
   hours;
 - updates the hub itself when the hub's feed has a newer one;
+- for MovieList, keeps the media player current (see Components below);
 - when the hub is missing or too old and `releasesRepository` is given, asks
   GitHub once a day whether a newer release exists, so the product can say
   "version X is out, install Extension Hub".
@@ -114,8 +117,40 @@ Pages send commands with `sendHubCommand({ command })`: `state`, `check`,
 `update` and `reload` (with `force: true` after the user agreed to lose what the
 busy reasons name), `updateHub`, `setAutoUpdate`, `bind`, `dismissLastUpdate`,
 `report` (JSON for "copy report": state, settings and the last 200 log lines,
-without proofs). Commands are accepted only from the extension's own pages, not
-from content scripts.
+without proofs), and for components `updateComponent`, `dismissComponent`,
+`setComponentAutoUpdate`. Commands are accepted only from the extension's own
+pages, not from content scripts.
+
+### Components
+
+MovieList needs a program besides its folder: the media player
+(`mediaPlayerSuite`), one per machine, with a maintenance service that installs
+its updates silently. The hub reads the latest player from MovieList's signed
+`components.json` (GitHub only, cached for 30 minutes) and describes it in
+`state.components.mediaPlayerSuite`: installed version, port, whether a silent
+update is possible, whether only the interactive full Setup helps
+(`needsFullSetup`), the hub version a newer player needs, and the running or
+last operation. Binder has no components; its `state.components` is empty.
+
+- A newer player is installed on its own unless the user turned that off
+  (`setComponentAutoUpdate`), and only when nothing else updates: the hub
+  starts one thing at a time, and the client waits for an extension update, a
+  hub update or a confirmation to finish.
+- `componentBusyReasons({ componentId })` is asked before a player update;
+  without it `busyReasons` is asked. Busy pages postpone it as they postpone an
+  extension update.
+- A failed player update holds that version back for 30 minutes, then 2, 6 and
+  24 hours; `dismissComponent` closes the failure (or an operation that waits
+  for repair) in the hub's journal.
+- An absent or damaged player, a player that needs a newer hub, and an
+  operation that waits for repair are left to the user: `updateComponent` with
+  `install: true` runs the interactive full Setup.
+
+Protocol v2 carries this in a `components` field of `hello`, `status` (cached
+catalog only) and `check` (catalog read at the same time as the release feed),
+and two actions that need the folder proof: `component_apply` (`componentId`,
+`operationId`, `version`, `install`) and `component_dismiss` (`componentId`,
+`operationId`). A test hub leaves the player to the release hub.
 
 Every use of `chrome.*` goes through one interface, `HubPlatform`
 (`client/src/platform.ts`); the tests replace it with a fake browser and a fake
@@ -260,15 +295,15 @@ refuse, and `smoke.mjs`.
 | `src/Hub/Engine` | journals and the replacement of an extension folder |
 | `src/Hub/Protocol` | native messaging: v1 for MovieList, v2 for every product |
 | `src/Hub/Self` | installation, migration from hubs 1.x, self-update, uninstall |
-| `src/Hub/Components` | MovieList media player updates, unchanged from 1.2.2 |
+| `src/Hub/Components` | MovieList media player updates as in 1.2.2, and the catalog and player state for protocol v2 (`ComponentFeed.cs`) |
 | `src/Hub/Window`, `src/Hub/Hub` | the hub window and its page |
 | `src/Hub/Keys` | public verification keys, `<owner>-<n>.pem`; `src/Hub/Keys.Test` holds those of a test hub and is not in git |
-| `tests/Hub.Tests` | `LegacyChecks.cs` (the checks of 1.2.2), `HubTests.cs` (hub 2), `ClientContract.cs` (the client scenario), `ChannelChecks.cs` (the names of each channel) |
+| `tests/Hub.Tests` | `LegacyChecks.cs` (the checks of 1.2.2), `HubTests.cs` (hub 2), `PlayerChecks.cs` (the media player over v2), `ClientContract.cs` (the client scenarios), `ChannelChecks.cs` (the names of each channel) |
 | `client/src` | the client: `client.ts` (schedule and decisions), `bridge.ts` (requests to the hub), `store.ts`, `pages.ts`, `platform.ts`, `types.ts` |
 | `client/test` | client tests, the fake browser and the fake hub |
 | `client/example` | a sample product, compiled against the built types |
 | `contracts/movielist-v1` | answers of the released 1.2.2 hub, recorded case by case |
-| `contracts/client-v2` | one v2 conversation that both the hub and the client's fake hub must answer the same way |
+| `contracts/client-v2` | v2 conversations (an extension, MovieList's media player) that both the hub and the client's fake hub must answer the same way |
 | `tools` | the recorder and checker of those fixtures, the window preview |
 | `tools/release` | the release build, the check of the published file, `hub.json` and `hub.lock.json`, signing and verification; Node built-ins only |
 | `tools/test-channel` | test keys, the feed server, the publisher of test releases, the test extension, the smoke test |
@@ -379,7 +414,8 @@ Not checked live:
 
 ## Not there yet
 
-- MovieList still talks protocol v1 through its own `UpdateService.js`; the
+- MovieList still talks protocol v1 through its own `UpdateService.js` until
+  its release with the shared client (which needs hub 2.1.0); until then the
   shared client is used by Binder only.
 - The daily check that the lock in each extension repository equals the latest
   hub release is not written; each extension checks itself (`hub:check`) and

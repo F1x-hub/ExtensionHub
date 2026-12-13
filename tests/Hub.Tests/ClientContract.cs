@@ -1,23 +1,20 @@
 #nullable enable
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
-// contracts/client-v2/scenario.json is one conversation between the client and
-// the hub. Here it is replayed against the hub itself; client/test/contract.test.ts
-// replays the same file against the fake hub the client tests run on. A change
-// of the protocol that the scenario covers fails one of the two.
+// contracts/client-v2/*.json are conversations between the client and the hub:
+// scenario.json for an extension (Binder), player.json for MovieList's media
+// player. Here they are replayed against the hub itself; client/test/contract.test.ts
+// replays the same files against the fake hub the client tests run on. A change
+// of the protocol that a scenario covers fails one of the two.
 internal static partial class HubTests
 {
     private static readonly Regex ProofFileName = new("^hub-proof-[0-9a-f]{16}\\.json$");
+    private static readonly string[] ContractScenarios = ["scenario.json", "player.json"];
 
     private static void ClientContract()
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "contracts", "client-v2", "scenario.json");
-        using var scenario = JsonDocument.Parse(File.ReadAllText(path));
-        var root = scenario.RootElement;
-        Same(2, root.GetProperty("protocolVersion").GetInt32(), "scenario protocol version");
-        var product = Products.Find(root.GetProperty("productId").GetString()!) ?? throw new Exception("Hub test failed: the scenario names an unknown product.");
-
         // shapes.json holds the field names of every answer, recorded from this
         // hub: HUB_CONTRACT_RECORD=<path of shapes.json> writes it anew. The fake
         // hub of the client tests must answer with the same fields.
@@ -26,7 +23,35 @@ internal static partial class HubTests
         var shapesPath = Path.Combine(AppContext.BaseDirectory, "contracts", "client-v2", "shapes.json");
         using var shapes = recording ? null : JsonDocument.Parse(File.ReadAllText(shapesPath));
         var recorded = new List<(string Name, SortedDictionary<string, string[]> Shape)>();
+        var skipped = 0;
 
+        foreach (var file in ContractScenarios)
+        {
+            using var scenario = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "contracts", "client-v2", file)));
+            var root = scenario.RootElement;
+            Same(2, root.GetProperty("protocolVersion").GetInt32(), file + ": protocol version");
+            var product = Products.Find(root.GetProperty("productId").GetString()!) ?? throw new Exception($"Hub test failed: {file} names an unknown product.");
+            if (product.Id == Products.MovieList.Id && !product.HasComponents)
+            {
+                // The media player belongs to the release hub; a test hub tells MovieList nothing about it.
+                skipped += root.GetProperty("steps").EnumerateArray().Count(step => step.TryGetProperty("request", out _));
+                continue;
+            }
+            var requests = ReplayContract(root, product, shapes, recording, recorded);
+            Check(requests >= 30, file + " was replayed");
+        }
+        if (recording)
+        {
+            Check(skipped == 0, "shapes.json is recorded by a release-channel build: it has the player's steps");
+            var lines = recorded.Select(item => $"  {JsonSerializer.Serialize(item.Name)}: {JsonSerializer.Serialize(item.Shape)}");
+            File.WriteAllText(recordPath!, "{\n" + string.Join(",\n", lines) + "\n}\n");
+        }
+        else Same(recorded.Count + skipped, shapes!.RootElement.EnumerateObject().Count(), "shapes.json has a step the scenarios lost");
+    }
+
+    private static int ReplayContract(JsonElement root, Product product, JsonDocument? shapes, bool recording,
+        List<(string Name, SortedDictionary<string, string[]> Shape)> recorded)
+    {
         using var world = new TestWorld();
         // A proof is read when the hub names its file, the way the client does
         // it: the hub removes the file as soon as the proof is used.
@@ -54,6 +79,22 @@ internal static partial class HubTests
                         break;
                     case "publishHub":
                         world.PublishHub(step.TryGetProperty("version", out var hubVersion) ? hubVersion.GetString()! : Program.UpdaterVersion, new string('c', 64), 1000);
+                        break;
+                    case "player":
+                        // The media player as its Setup leaves it; without a version it is not installed.
+                        world.Suite = step.TryGetProperty("version", out var playerVersion)
+                            ? InstalledPlayer(playerVersion.GetString())
+                            : new Program.SuiteInventory(false, false, null, null, null, null, "absent", false);
+                        break;
+                    case "publishPlayer":
+                        PublishPlayer(world, step.GetProperty("version").GetString()!,
+                            step.TryGetProperty("minHubVersion", out var minimum) ? minimum.GetString() : null);
+                        break;
+                    case "playerFails":
+                        var journal = JsonNode.Parse(File.ReadAllText(PlayerJournalPath))!.AsObject();
+                        journal["status"] = "failed";
+                        journal["errorCode"] = step.GetProperty("code").GetString();
+                        File.WriteAllText(PlayerJournalPath, journal.ToJsonString());
                         break;
                     default:
                         throw new Exception("Hub test failed: unknown scenario event " + happened.GetString());
@@ -106,13 +147,7 @@ internal static partial class HubTests
             if (At(answer, "operation.confirmProofFile") is { ValueKind: JsonValueKind.String } confirmFile)
                 confirmProof = ProofNonce(world, product, confirmFile.GetString()!) ?? confirmProof;
         }
-        Check(requests >= 50, "the scenario was replayed");
-        if (recording)
-        {
-            var lines = recorded.Select(item => $"  {JsonSerializer.Serialize(item.Name)}: {JsonSerializer.Serialize(item.Shape)}");
-            File.WriteAllText(recordPath!, "{\n" + string.Join(",\n", lines) + "\n}\n");
-        }
-        else Same(recorded.Count, shapes!.RootElement.EnumerateObject().Count(), "shapes.json has a step the scenario lost");
+        return requests;
     }
 
     private static string? ProofNonce(TestWorld world, Product product, string file)
