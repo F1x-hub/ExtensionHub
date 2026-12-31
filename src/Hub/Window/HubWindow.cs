@@ -172,6 +172,12 @@ internal static partial class Program
                 case "connectFolder":
                     if (product is null) return ErrorResponse("PRODUCT_UNKNOWN", "Unknown product.");
                     return Exclusive(() => WindowResult(ConnectFolder(product, ReadString(args, "folder"))));
+                case "installTarget":
+                {
+                    if (product is null) return ErrorResponse("PRODUCT_UNKNOWN", "Unknown product.");
+                    var target = InstallTarget(product, ReadString(args, "folder"), out var path);
+                    return target.Ok ? new { success = true, path } : WindowResult(target);
+                }
                 case "installProduct":
                     if (product is null) return ErrorResponse("PRODUCT_UNKNOWN", "Unknown product.");
                     return Exclusive(() => WindowResult(InstallProduct(product, ReadString(args, "folder"))));

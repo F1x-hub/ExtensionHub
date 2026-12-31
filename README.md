@@ -5,11 +5,12 @@ serves several extensions: it replaces an extension folder with a signed release
 rolls back when the replacement is interrupted or when the user asks, and updates
 itself.
 
-The code is hub 2.1.0. It grew out of MovieList Hub 1.2.2, which served one
+The code is hub 2.1.1. It grew out of MovieList Hub 1.2.2, which served one
 extension. Hub 2.0.0 was released on 13 December 2026; 2.0.1 adds the Binder
 mirror; 2.1.0 tells MovieList about its media player over protocol v2, so
 MovieList can move to the shared client, and removes what hubs 1.x left in
-their old folder (`webview\`, `setup-previous.exe`).
+their old folder (`webview\`, `setup-previous.exe`); 2.1.1 lets the user pick
+any place for an extension before the install starts.
 
 ## Products
 
@@ -399,6 +400,16 @@ profile, a test build of Binder.
   was open: queued by the extension's check, done in under two seconds.
 - `--uninstall` removes the registrations and the shortcut and leaves the files.
 
+Checked on 1 January 2027 the same way, with the files of MovieList 1.8.4 under
+the test key and Chrome 159 with a clean profile:
+
+- Choosing a place in the folder dialog (a folder with files, Downloads, a drive)
+  shows the folder the hub will make there and downloads nothing until
+  «Установить»; Program Files is refused at once.
+- The install into the chosen and into the default folder; both load in Chrome
+  through its own folder dialog. The folder above them, an empty one and one with
+  other files give Chrome's missing manifest error.
+
 Not checked live:
 
 - Everything about hubs 1.x in the field: a 1.2.x hub replacing itself with
@@ -407,8 +418,8 @@ Not checked live:
   `MovieListSetup.exe` after the migration. The test channel cannot repeat
   them (a 1.x hub uses the real names); they are covered by `tests/Hub.Tests`
   and `contracts/movielist-v1` only and need a clean Windows (Windows Sandbox).
-- Real Chrome (Chrome 157 does not load an extension from `--load-extension`),
-  two profiles with one folder, a power cut in the middle of a replacement,
+- Updates in real Chrome (Chrome 157 does not load an extension from
+  `--load-extension`), two profiles with one folder, a power cut in the middle of a replacement,
   two products updating in the same minute, the rollback of a broken build,
   Windows Defender and SmartScreen with the unsigned file.
 

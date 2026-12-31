@@ -266,6 +266,27 @@ internal static partial class Program
         }
     }
 
+    // The folder a first install would use when the user picks this one, checked
+    // before anything is downloaded. People pick the place ("D:\Games",
+    // Downloads, a drive), not an empty folder made for one extension: when the
+    // picked folder itself does not suit, the extension gets its own folder in it.
+    internal static EngineResult InstallTarget(Product product, string? picked, out string path)
+    {
+        path = (picked ?? "").Trim();
+        var others = OtherProductFolders(product);
+        var refusal = FolderRules.Check(Env, product, path, UseFor(path), others);
+        if (refusal is null) return EngineResult.Done();
+        if (HasManifest(path) || !Directory.Exists(path)) return EngineResult.Fail(refusal.Code, refusal.Message);
+        path = Path.Combine(path, Path.GetDirectoryName(product.DefaultFolder)!);
+        refusal = FolderRules.Check(Env, product, path, UseFor(path), others);
+        return refusal is null ? EngineResult.Done() : EngineResult.Fail(refusal.Code, refusal.Message);
+    }
+
+    private static bool HasManifest(string folder) => File.Exists(Path.Combine(folder, "manifest.json"));
+
+    // Only a folder with an extension in it can be connected; any other has to be empty.
+    private static FolderUse UseFor(string folder) => HasManifest(folder) ? FolderUse.Connect : FolderUse.Fresh;
+
     // First install from the hub window: the latest signed release goes into
     // an empty folder through the same journaled executor that updates use. A
     // folder that already holds this extension is connected and updated.
@@ -282,7 +303,7 @@ internal static partial class Program
         {
             return EngineResult.Fail("FOLDER_PATH_INVALID", "Папка недоступна.");
         }
-        var connected = ConnectFolder(product, target, hasFiles ? FolderUse.Connect : FolderUse.Fresh);
+        var connected = ConnectFolder(product, target, UseFor(target));
         if (!connected.Ok) return connected;
         var config = LoadConfig(product);
         if (config is null) return EngineResult.Fail("CONNECT_FAILED", "Не удалось подключить папку.");

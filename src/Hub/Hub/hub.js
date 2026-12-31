@@ -142,11 +142,13 @@ function loadSteps(product) {
   return el('div', { class: 'steps' },
     el('p', { class: 'strong' }, 'Как загрузить расширение в Chrome'),
     el('ol', {},
+      el('li', {}, 'Скопируйте путь к папке расширения. ',
+        button('Скопировать путь', () => act('copyText', { text: product.path }, 'Путь скопирован.'), 'link')),
       el('li', {}, 'Откройте страницу расширений. ',
         button('Открыть chrome://extensions', () => act('openExtensionsPage', { browser: 'chrome' }), 'link')),
       el('li', {}, 'Включите «Режим разработчика» в правом верхнем углу.'),
-      el('li', {}, 'Нажмите «Загрузить распакованное расширение» и выберите папку. ',
-        button('Скопировать путь', () => act('copyText', { text: product.path }, 'Путь скопирован.'), 'link'))));
+      el('li', {}, 'Нажмите «Загрузить распакованное расширение», вставьте путь в строку «Папка» (Ctrl+V) и нажмите «Выбор папки».')),
+    el('p', { class: 'muted' }, 'Chrome пишет, что нет файла манифеста? Значит, выбрана другая папка: повторите шаги 1 и 4.'));
 }
 
 function operationBlock(product) {
@@ -317,13 +319,17 @@ function connectedCard(product, player) {
 }
 
 const opened = new Set();
+// Folders picked for a first install and not used yet, by product id.
+const picked = new Map();
 
 function availableCard(product) {
   const details = el('details', { class: 'card' });
   if (opened.has(product.id)) details.open = true;
   details.addEventListener('toggle', () => { if (details.open) opened.add(product.id); else opened.delete(product.id); });
-  const install = async folder => {
-    await act('installProduct', { productId: product.id, folder: folder || '' }, 'Установка началась.');
+  const folder = picked.get(product.id);
+  const install = async () => {
+    const result = await act('installProduct', { productId: product.id, folder: folder || '' }, 'Установка началась.');
+    if (result && result.success) picked.delete(product.id);
   };
   details.append(
     el('summary', {}, el('span', { class: 'summary-name' }, product.name),
@@ -331,15 +337,20 @@ function availableCard(product) {
     el('div', { class: 'details-body' },
       product.foreignState ? el('p', { class: 'warn' }, 'Старые настройки в папке хаба принадлежали другому расширению. Они отложены и не используются.') : null,
       el('p', {}, 'Хаб скачает последнюю версию, проверит подпись и положит расширение в папку:'),
-      el('p', { class: 'path', title: product.defaultPath }, product.defaultPath),
+      el('p', { class: 'path', title: folder || product.defaultPath }, folder || product.defaultPath),
       product.feedError && !product.latestVersion
         ? el('p', { class: 'muted' }, 'Сведения о выпуске пока недоступны: ' + feedErrorText(product.feedError) + '.') : null,
       el('div', { class: 'actions' },
-        button('Установить', () => install(''), 'primary'),
+        button('Установить', install, 'primary'),
         button('Выбрать другую папку…', async () => {
-          const folder = await chooseFolder('Пустая папка для ' + product.name, '');
-          if (folder) await install(folder);
-        })),
+          const place = await chooseFolder('Куда положить ' + product.name, '');
+          if (!place) return;
+          const target = await act('installTarget', { productId: product.id, folder: place });
+          if (!target || !target.success) return;
+          picked.set(product.id, target.path);
+          paint(shown);
+        }),
+        folder ? button('Вернуть обычную папку', () => { picked.delete(product.id); paint(shown); }, 'link') : null),
       el('p', { class: 'muted' }, 'Расширение уже загружено в Chrome из своей папки? ',
         button('Подключить эту папку…', async () => {
           const folder = await chooseFolder('Папка, из которой Chrome загружает ' + product.name, '');
@@ -374,9 +385,11 @@ function hubCard(hub) {
   return el('article', { class: 'card' }, parts);
 }
 
+let shown = null;
 let lastPainted = '';
 function paint(status) {
-  const text = JSON.stringify(status);
+  shown = status;
+  const text = JSON.stringify([status, [...picked]]);
   if (text === lastPainted) return;
   lastPainted = text;
   const connected = status.products.filter(product => product.connected);

@@ -137,7 +137,7 @@ internal static class FolderRules
         if (!File.Exists(manifest))
             return use == FolderUse.Fresh
                 ? new("FOLDER_NOT_EMPTY", $"Папка не пуста и в ней нет {product.Name}. Выберите пустую папку.")
-                : new("FOLDER_NO_MANIFEST", "В папке нет manifest.json. Выберите папку, которую Chrome загружает как распакованное расширение.");
+                : new("FOLDER_NO_MANIFEST", $"В этой папке нет {product.Name} (файла manifest.json). Подключить можно только папку, где расширение уже лежит. Если его ещё нет на компьютере, нажмите «Установить».");
         string? key;
         bool dev;
         try

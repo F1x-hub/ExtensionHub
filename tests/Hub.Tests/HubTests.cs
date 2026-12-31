@@ -51,6 +51,7 @@ internal static partial class HubTests
             ("archives of another product", ForeignArchives),
             ("archive names", ArchiveNames),
             ("folder rules", FolderRulesChecks),
+            ("first install into a chosen folder", FirstInstallFolder),
             ("foreign state of a product", ForeignState),
             ("journals: damaged, empty, orphan copy", Journals),
             ("locks: products are independent, the gate is not", Locks),
@@ -630,6 +631,43 @@ internal static partial class HubTests
         Refused(JsonSerializer.SerializeToElement(new { ok = false, errorCode = Program.ConnectFolder(movieList, world.Folder(binder)).Code }),
             "FOLDER_OTHER_PRODUCT", "connecting the Binder folder to MovieList");
         Check(Program.LoadConfig(movieList) is null, "MovieList stays unconnected");
+    }
+
+    private static void FirstInstallFolder()
+    {
+        using var world = new TestWorld();
+        var movieList = Products.MovieList;
+        world.Publish(movieList, "1.8.4", world.ReleaseZip(movieList, "1.8.4"));
+
+        // A folder with the user's own files: nothing is written among them,
+        // and the answer does not send a new user looking for manifest.json.
+        var games = Directory.CreateDirectory(Path.Combine(world.Root, "Games")).FullName;
+        File.WriteAllText(Path.Combine(games, "save.txt"), "x");
+        Same("FOLDER_NOT_EMPTY", Program.InstallProduct(movieList, games).Code, "installing among other files");
+        Check(Program.LoadConfig(movieList) is null, "a refused folder is not connected");
+
+        string Target(string folder)
+        {
+            var result = Program.InstallTarget(movieList, folder, out var path);
+            return result.Ok ? path : result.Code!;
+        }
+        Same(Path.Combine(games, "MovieList"), Target(games), "a folder with files: the extension gets its own folder in it");
+        Same(Path.Combine(world.Env.Downloads!, "MovieList"), Target(world.Env.Downloads!), "the whole Downloads folder");
+        var empty = Directory.CreateDirectory(Path.Combine(world.Root, "Моя папка")).FullName;
+        Same(empty, Target(empty), "an empty folder is used itself");
+        Same("FOLDER_ONEDRIVE", Target(Path.Combine(world.Root, "OneDrive")), "OneDrive is refused before the install");
+        Same("FOLDER_PATH_INVALID", Target(""), "no folder");
+        Check(!Directory.Exists(Path.Combine(games, "MovieList")), "choosing a folder creates nothing");
+
+        var target = Target(games);
+        var started = Program.InstallProduct(movieList, target);
+        Check(started.Ok, "the install into the chosen folder starts: " + started.Message);
+        Program.ExecuteOperation(movieList, started.State!.OperationId);
+        Same("succeeded", Journal(movieList).Status, "the first install");
+        Same("1.8.4", Program.ReadCurrentManifestVersion(target)?.ToString(), "manifest.json lies directly in the folder Chrome is given");
+        Check(File.Exists(Path.Combine(games, "save.txt")), "the user's files stay");
+        Same(target, Target(target), "a folder that already holds the extension is used itself");
+        Same(target, Program.LoadConfig(movieList)!.ExtensionPath, "the chosen folder is connected");
     }
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
