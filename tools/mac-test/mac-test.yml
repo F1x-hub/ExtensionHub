@@ -1,0 +1,76 @@
+name: macOS hub
+
+# NOT ACTIVE HERE. GitHub reads workflows only from .github/workflows: copy this
+# file there on the branch mac-probe to run it. It publishes nothing, needs no
+# secrets and only reads the repository. The test keys are made on the runner
+# and end with it.
+
+on:
+  push:
+    branches: [mac-probe]
+
+permissions:
+  contents: read
+
+jobs:
+  hub:
+    name: ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: 'macOS 27, Apple silicon', runner: xcode-27, arch: arm64, needed: true }
+          - { system: 'macOS 26, Apple silicon', runner: macos-26, arch: arm64, needed: true }
+          - { system: 'macOS 26, Intel (for information)', runner: macos-26-intel, arch: x64, needed: false }
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ !matrix.needed }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Hub tests, release channel
+        run: |
+          dotnet build tests/Hub.Tests/Hub.Tests.csproj -c Release --nologo -v q
+          artifacts/mac-release/bin/Hub.Tests/Release/net10.0/osx-${{ matrix.arch }}/Hub.Tests
+      - name: Hub tests, test channel
+        if: success() || failure()
+        run: |
+          node tools/test-channel/setup.mjs
+          dotnet build tests/Hub.Tests/Hub.Tests.csproj -c Release -p:HubChannel=test --nologo -v q
+          artifacts/mac-test/bin/Hub.Tests/Release/net10.0/osx-${{ matrix.arch }}/Hub.Tests
+      - name: The friend's kit
+        id: kit
+        if: success() || failure()
+        run: |
+          npm ci --prefix client --no-audit --no-fund
+          npm run build --prefix client
+          node tools/mac-test/kit.mjs --out "$RUNNER_TEMP/kit"
+      - name: From install to self-update
+        if: (success() || failure()) && steps.kit.outcome == 'success'
+        run: node tools/mac-test/run.mjs --kit "$RUNNER_TEMP/kit" --out "$RUNNER_TEMP/results"
+      - name: Results and pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-${{ matrix.runner }}
+          path: ${{ runner.temp }}/results
+          if-no-files-found: ignore
+          retention-days: 14
+      # Only a kit that went through the whole run.
+      - name: The kit
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kit-${{ matrix.runner }}
+          path: |
+            ${{ runner.temp }}/kit/*.zip
+            ${{ runner.temp }}/kit/steps.ru.txt
+          retention-days: 30

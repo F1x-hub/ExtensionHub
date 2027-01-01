@@ -7,7 +7,9 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+#if !HUB_MAC
 using Microsoft.Win32;
+#endif
 
 // A local HTTP server that stands in for GitHub releases and the mirror.
 internal static class FeedServer
@@ -79,9 +81,12 @@ internal sealed class TestWorld : IDisposable
     public const string MovieListManifestKey = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAn9oH6UpxDe3c/EWktNAbNvu9I9EOVjEW4VsEvSYgmEEmWb9Bn2NyMpWyUkG5QsEOHEO+3DQfCS5XN81BKOvsnHJst/1od7ZBp2lXS0Sr0QAAQY0FDZvQ6hnSamDPcw81y6q2NNNnynjLB9z9+AoyW3bEo/DRhBpbqOGHJgOD+rNbOTClSoreH1TggttLyEcDgN/nI7rc3QCSiE7helDgZLOOgmjBdILPZIDxg1XQM5SmPOOry0gcawh2B4Pp2ciQ3p5OuUzVYNG503+rlPUIoZ1BIZkTCnx8ezYJCXXhmMxXQwcpMVnNwmShr/Kzf+J3OehTusS0S332mk3tQAqvlwIDAQAB";
     public const string BinderManifestKey = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsZLU4Dg9y7jpHxm2NWh9MFR38L3EIGb+HtEaWdLXq+3DdU4bgpd3K/WcNNTqo6BcMNO5HUqrPMUYsJQckGLKh4dboQFs5V3I6IM2yO/zByNmJD2E3X58DDQM6uu+jEuFfSlK3G5qhsoMGlyNO6bcw1B/wg9za9pPbPM/i0c23Flp+kPaGzdv4P3vzqNVbICGL0hF7UveUScGkQcfB+nnle64pFa87tp0DBkSAq5LgWotDJXcVTBmmZSWbdOM9vAQfpE73ewOEkBLvutbBuuOXRw7MoTPnyUnXqA4djdvuNT2xO97dGNkry3fPopz8Ic1C+gYso8969Lwu9kHa1nyMQIDAQAB";
 #endif
+#if !HUB_MAC
     private const string RegistryBase = @"Software\ExtensionHubTests";
+#endif
 
-    public readonly string Root = Directory.CreateTempSubdirectory("hub-tests-").FullName;
+    // Without links: on a Mac the temporary folder is reached through one.
+    public readonly string Root = Platform.Current.RealPath(Directory.CreateTempSubdirectory("hub-tests-").FullName);
     public readonly List<string[]> Spawned = [];
     public readonly RSA MovieListRsa = RSA.Create(2048);
     public readonly RSA BinderRsa = RSA.Create(2048);
@@ -93,17 +98,32 @@ internal sealed class TestWorld : IDisposable
     public Program.SuiteInventory Suite = new(false, false, null, null, null, null, "absent", false);
     public Func<object, JsonElement> Broker = _ => throw new IOException("No maintenance service in tests.");
     public HubEnvironment Env { get; }
+#if !HUB_MAC
     private readonly string registryRoot = RegistryBase + @"\" + Guid.NewGuid().ToString("N");
+#endif
 
-    public TestWorld(bool runFromLegacy = false, bool hubKey = true)
+    public TestWorld(bool runFromLegacy = false, bool hubKey = true, bool downloaded = false)
     {
-        var local = Path.Combine(Root, "AppData", "Local");
         var profile = Path.Combine(Root, "profile");
+#if HUB_MAC
+        // An installed app, and the two browsers the hub knows: found by their
+        // apps, and both opened once.
+        var local = Path.Combine(profile, "Library", "Application Support");
+        var app = Path.Combine(profile, downloaded ? "Downloads" : "Applications", MacPlatform.AppName);
+        var process = MacPlatform.ExecutableOf(app);
+        foreach (var folder in new[] { "Applications/Google Chrome.app", "Applications/Microsoft Edge.app" })
+            Directory.CreateDirectory(Path.Combine(Root, folder));
+        foreach (var folder in new[] { "Google/Chrome", "Microsoft Edge" })
+            Directory.CreateDirectory(Path.Combine(local, folder));
+        WriteApp(app, Program.UpdaterVersion);
+#else
+        var local = Path.Combine(Root, "AppData", "Local");
         var process = runFromLegacy
             ? Path.Combine(local, "MovieListExtensionUpdater", "MovieListUpdater.exe")
             : Path.Combine(Root, "run", "ExtensionHubSetup.exe");
+#endif
         foreach (var folder in new[] { local, Path.Combine(Root, "Programs"), Path.Combine(profile, "Desktop"),
-                     Path.Combine(profile, "Documents"), Path.Combine(profile, "Downloads"), Path.Combine(Root, "OneDrive"),
+                     Path.Combine(profile, "Documents"), Path.Combine(profile, "Downloads"), CloudFolder,
                      Path.GetDirectoryName(process)! })
             Directory.CreateDirectory(folder);
         File.WriteAllText(process, "hub-binary " + Program.UpdaterVersion);
@@ -117,16 +137,21 @@ internal sealed class TestWorld : IDisposable
         {
             LocalAppData = local,
             OtherChannelRoots = [Path.Combine(local, "OtherChannelHub")],
+#if HUB_MAC
+            ApplicationFolders = [Path.Combine(Root, "Applications")],
+            BrowserData = local,
+#else
             Programs = Path.Combine(Root, "Programs"),
+            RegistryPrefix = registryRoot + @"\",
+            OneDriveFoldersOverride = () => [CloudFolder],
+#endif
             UserProfile = profile,
             Desktop = Path.Combine(profile, "Desktop"),
             Documents = Path.Combine(profile, "Documents"),
             Downloads = Path.Combine(profile, "Downloads"),
             ProcessPath = process,
-            RegistryPrefix = registryRoot + @"\",
             NameTag = ".test" + Guid.NewGuid().ToString("N")[..8],
-            KeyOverride = keys,
-            OneDriveFoldersOverride = () => [Path.Combine(Root, "OneDrive")]
+            KeyOverride = keys
         };
         Env.Now = () => DateTimeOffset.UtcNow + Offset;
         Env.Spawn = start =>
@@ -149,13 +174,54 @@ internal sealed class TestWorld : IDisposable
     // Each product in its own parent folder, as on a real machine.
     public string Folder(Product product) => Path.Combine(Root, "ext", product.Id, "Extension");
 
-    public string RegistryPath(string path) => registryRoot + @"\" + path;
+#if HUB_MAC
+    public const string WorkerFile = "worker.app/Contents/MacOS/ExtensionHub";
+    public string CloudFolder => Path.Combine(Root, "profile", "Library", "CloudStorage", "OneDrive");
+    public string HostManifest(Product product) => ManifestIn("Google/Chrome", product);
+    public string ManifestIn(string browser, Product product) =>
+        Path.Combine(Env.BrowserData, browser, "NativeMessagingHosts", product.HostName + ".json");
+
+    // Which program each browser starts for a product.
+    public IEnumerable<(string Browser, string? Executable)> Registered(Product product)
+    {
+        foreach (var browser in new[] { "Google/Chrome", "Microsoft Edge" })
+        {
+            string? executable = null;
+            if (File.Exists(ManifestIn(browser, product)))
+            {
+                using var manifest = JsonDocument.Parse(File.ReadAllText(ManifestIn(browser, product)));
+                executable = manifest.RootElement.GetProperty("path").GetString();
+            }
+            yield return (browser, executable);
+        }
+    }
+
+    // macOS starts nothing at login for the hub.
+    public string? RunOnceValue(string name) => null;
+
+    // An app as far as the hub reads one: its executable and its version.
+    public static void WriteApp(string app, string version)
+    {
+        Directory.CreateDirectory(Path.Combine(app, "Contents", "MacOS"));
+        File.WriteAllText(Path.Combine(app, "Contents", "Info.plist"),
+            $"<plist><dict><key>CFBundleShortVersionString</key>\n<string>{version}</string></dict></plist>");
+        File.WriteAllText(MacPlatform.ExecutableOf(app), "hub-binary " + version);
+    }
+#else
+    public const string WorkerFile = "worker.exe";
+    public string CloudFolder => Path.Combine(Root, "OneDrive");
+    public string HostManifest(Product product) => Env.HostManifestPath(product);
+
+    // Which program each browser starts for a product.
+    public IEnumerable<(string Browser, string? Executable)> Registered(Product product) =>
+        new[] { @"Software\Google\Chrome", @"Software\Microsoft\Edge" }.Select(browser => (browser, WindowsPlatform.RegisteredExecutable(product, browser)));
 
     public string? RunOnceValue(string name)
     {
         using var key = Env.OpenUserKey(Program.RunOncePath);
         return key?.GetValue(name) as string;
     }
+#endif
 
     public static string Sign(RSA key, string text) =>
         Convert.ToBase64String(key.SignData(Encoding.UTF8.GetBytes(text), HashAlgorithmName.SHA256, RSASignaturePadding.Pss));
@@ -199,7 +265,7 @@ internal sealed class TestWorld : IDisposable
         {
             ("manifest.json", JsonSerializer.Serialize(new Dictionary<string, object?>
             {
-                ["manifest_version"] = 3, ["name"] = product.Name, ["version"] = version, ["key"] = manifestKey ?? ManifestKeyOf(product)
+                ["manifest_version"] = 3, ["name"] = product.Name.English, ["version"] = version, ["key"] = manifestKey ?? ManifestKeyOf(product)
             })),
             ("background.js", "// " + version),
             ("assets/app.js", "// app " + version)
@@ -253,17 +319,28 @@ internal sealed class TestWorld : IDisposable
             ["hubId"] = Program.HubId,
             ["keyId"] = "hub-1",
             ["version"] = version,
-            ["assetName"] = Program.HubAssetName,
-            ["assetUrl"] = $"{Program.HubReleasePrefix}v{version}/{Program.HubAssetName}",
+            ["assetName"] = Platform.Current.HubAssetName,
+            ["assetUrl"] = $"{Program.HubReleasePrefix}v{version}/{Platform.Current.HubAssetName}",
             ["sha256"] = sha256,
             ["size"] = size,
             ["publishedAt"] = "2026-12-13T10:00:00Z",
             ["releases"] = releases.Select(release => new { version = release.Version, sha256 = release.Sha256, size = release.Size }).ToArray()
         };
         change?.Invoke(feed);
+#if HUB_MAC
+        // hub-mac.json: the file fields stand in a list, one entry per processor.
+        var asset = new Dictionary<string, object?> { ["arch"] = Platform.Current.HubAssetName.Contains("arm64") ? "arm64" : "x64" };
+        foreach (var name in new[] { "assetName", "assetUrl", "sha256", "size" })
+        {
+            asset[name] = feed[name];
+            feed.Remove(name);
+        }
+        feed["platform"] = "macos";
+        feed["assets"] = new[] { asset };
+#endif
         var text = JsonSerializer.Serialize(feed);
-        FeedServer.Put(Program.HubLatestRoot + "hub.json", text);
-        FeedServer.Put(Program.HubLatestRoot + "hub.json.sig", Sign(signer ?? HubRsa, text));
+        FeedServer.Put(Program.HubLatestRoot + Platform.Current.HubFeedName, text);
+        FeedServer.Put(Program.HubLatestRoot + Platform.Current.HubFeedName + ".sig", Sign(signer ?? HubRsa, text));
     }
 
     // One native-messaging exchange: frames in, frames out.
@@ -308,13 +385,17 @@ internal sealed class TestWorld : IDisposable
         {
             // Never the real installation, even between two worlds.
             LocalAppData = Path.Combine(Path.GetTempPath(), "hub-tests-idle"),
+#if !HUB_MAC
             RegistryPrefix = RegistryBase + @"\idle\",
+#endif
             NameTag = ".idle",
             SuiteOverride = () => new(false, false, null, null, null, null, "absent", false),
             BrokerOverride = _ => throw new IOException("No maintenance service in tests.")
         };
+#if !HUB_MAC
         try { Registry.CurrentUser.DeleteSubKeyTree(registryRoot, throwOnMissingSubKey: false); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { }
+#endif
         for (var attempt = 0; attempt < 5; attempt++)
         {
             try
@@ -336,8 +417,10 @@ internal sealed class TestWorld : IDisposable
 
     public static void RemoveRegistryRoot()
     {
+#if !HUB_MAC
         try { Registry.CurrentUser.DeleteSubKeyTree(RegistryBase, throwOnMissingSubKey: false); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { }
+#endif
     }
 }
 

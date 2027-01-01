@@ -34,7 +34,7 @@ internal static partial class Program
         foreach (var entry in archive.Entries)
         {
             var normalized = entry.FullName.Replace('\\', '/');
-            if (normalized.StartsWith('/') || normalized.Split('/').Contains("..") || !names.Add(normalized.TrimEnd('/')))
+            if (normalized.StartsWith('/') || normalized.Split('/').Contains("..") || !names.Add(NameKey(normalized.TrimEnd('/'))))
                 throw new InvalidDataException("The archive contains an unsafe or duplicate path.");
             var isFolder = normalized.EndsWith('/');
             var segments = normalized.TrimEnd('/').Split('/');
@@ -55,9 +55,14 @@ internal static partial class Program
         if (files.Overlaps(folders)) throw new InvalidDataException("The archive contains an unsafe or duplicate path.");
     }
 
+    // A Mac volume also takes two Unicode forms of one name for the same name.
+    private static string NameKey(string name) => OperatingSystem.IsMacOS() ? name.Normalize() : name;
+
     private static bool IsSafeSegment(string segment)
     {
         if (segment.Length == 0 || segment.Length > MaxArchiveSegment || segment is "." or "..") return false;
+        // macOS counts bytes, not characters.
+        if (OperatingSystem.IsMacOS() && System.Text.Encoding.UTF8.GetByteCount(segment) > MaxArchiveSegment) return false;
         if (segment[^1] is '.' or ' ') return false;
         foreach (var character in segment)
             if (character < 0x20 || character is ':' or '<' or '>' or '"' or '|' or '?' or '*') return false;

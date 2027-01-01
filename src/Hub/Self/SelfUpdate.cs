@@ -6,7 +6,17 @@ using System.Diagnostics;
 // key, lists its version and SHA-256 - also when a product catalog offers it.
 internal static partial class Program
 {
-    private const string SelfUpdateRunOnceName = "ExtensionHubSelfUpdate" + Channel.NameTag;
+    internal const string SelfUpdateRunOnceName = "ExtensionHubSelfUpdate" + Channel.NameTag;
+
+    internal const string ReplaceDenied = "HUB_REPLACE_DENIED";
+
+    // The verified hub the system did not let in: the person moves it by hand.
+    internal static object ShowRefusedHub()
+    {
+        if (ReadSelfUpdate() is not { ErrorCode: ReplaceDenied } state) return ErrorResponse("FOLDER_UNAVAILABLE", "No refused hub is kept.");
+        Platform.Current.OpenFolder(Platform.Current.HubToMoveByHand(SelfUpdateWork(state.OperationId)));
+        return new { success = true };
+    }
 
     internal sealed class SelfUpdateState
     {
@@ -49,7 +59,7 @@ internal static partial class Program
         var best = UpdaterVersion;
         foreach (var path in new[] { Env.MainExe, Env.LegacyExe })
         {
-            var version = ReadUpdaterVersion(path)?.ToString(3);
+            var version = Platform.Current.ReadHubVersion(path)?.ToString(3);
             if (version is not null && ComponentCatalogValidator.CompareVersions(version, best) > 0) best = version;
         }
         return best;
@@ -57,10 +67,10 @@ internal static partial class Program
 
     private static bool HubCopiesAt(string version)
     {
-        var main = ReadUpdaterVersion(Env.MainExe)?.ToString(3);
+        var main = Platform.Current.ReadHubVersion(Env.MainExe)?.ToString(3);
         if (main is null || ComponentCatalogValidator.CompareVersions(main, version) != 0 || !ProbeUpdater(Env.MainExe, version)) return false;
         if (!File.Exists(Env.LegacyExe)) return true;
-        var legacy = ReadUpdaterVersion(Env.LegacyExe)?.ToString(3);
+        var legacy = Platform.Current.ReadHubVersion(Env.LegacyExe)?.ToString(3);
         return legacy is not null && ComponentCatalogValidator.CompareVersions(legacy, version) >= 0;
     }
 
@@ -79,11 +89,15 @@ internal static partial class Program
         return false;
     }
 
-    internal static EngineResult StartSelfUpdateFromFeed(string? clientOperationId, bool force)
+    internal static EngineResult StartSelfUpdateFromFeed(string? clientOperationId, bool force, bool byUser = false)
     {
         var feed = GetHubFeed(TimeSpan.FromSeconds(8), force);
         if (feed.Metadata is null || feed.Document is null)
             return EngineResult.Fail("HUB_FEED_UNAVAILABLE", "The Extension Hub release feed is unavailable: " + (feed.Error ?? "unknown") + ".");
+        // The system refused to replace the hub with this very version. Asking
+        // again on its own would only show its notices again; the button may.
+        if (!byUser && ReadSelfUpdate() is { ErrorCode: ReplaceDenied } refused && refused.Version == feed.Metadata.Version)
+            return EngineResult.Fail(new Problem(ReplaceDenied));
         using var gate = TakeGate(GateWait);
         if (!gate.Held) return EngineResult.Fail("HUB_UPDATING", "Extension Hub is busy.");
         return StartSelfUpdate(feed, feed.Metadata.Version, feed.Metadata.Sha256, feed.Metadata.Size,
@@ -102,7 +116,7 @@ internal static partial class Program
         if (feed.Metadata is null || !HubReleaseListed(feed.Metadata, descriptor.Version, descriptor.Sha256, descriptor.Size))
             return EngineResult.Fail("HUB_RELEASE_NOT_LISTED", "The hub feed does not list this executable.");
         return StartSelfUpdate(feed, descriptor.Version, descriptor.Sha256, descriptor.Size,
-            [descriptor.AssetUrl, $"{HubReleasePrefix}v{descriptor.Version}/{HubAssetName}"], "movielist-catalog", clientOperationId);
+            [descriptor.AssetUrl, $"{HubReleasePrefix}v{descriptor.Version}/{Platform.Current.HubAssetName}"], "movielist-catalog", clientOperationId);
     }
 
     // The caller holds the gate.
@@ -127,17 +141,17 @@ internal static partial class Program
         var work = SelfUpdateWork(id);
         try
         {
-            ProtectUserComponentDirectory(Env.SelfUpdateRoot);
+            Platform.Current.ProtectFolder(Env.SelfUpdateRoot);
             ComponentWorkCache.Prune(Env.SelfUpdateRoot, current is null ? [] : [current.OperationId], DateTimeOffset.UtcNow);
-            ProtectUserComponentDirectory(work);
+            Platform.Current.ProtectFolder(work);
             WriteJsonAtomic(Path.Combine(work, "input.json"), new SelfUpdateInput
             {
                 HubFeedText = feed.Document!.Text,
                 HubFeedSignature = feed.Document.Signature,
                 AssetUrls = assetUrls.ToList()
             });
-            var worker = Path.Combine(work, "worker.exe");
-            File.Copy(Env.ProcessPath, worker);
+            Platform.Current.CopyWorker(work);
+            var worker = Platform.Current.WorkerPath(work);
             var now = Env.Now();
             var state = new SelfUpdateState
             {
@@ -145,8 +159,7 @@ internal static partial class Program
                 Source = source, StartedAt = now, UpdatedAt = now
             };
             WriteJournal(SelfUpdateJournalPath, state);
-            using (var runOnce = Env.CreateUserKey(RunOncePath))
-                runOnce.SetValue("!" + SelfUpdateRunOnceName, $"\"{worker}\" --self-update {id}");
+            Platform.Current.RunAfterCrash(SelfUpdateRunOnceName, worker, "--self-update " + id);
             var start = new ProcessStartInfo(worker) { UseShellExecute = false, CreateNoWindow = true };
             start.ArgumentList.Add("--self-update");
             start.ArgumentList.Add(id);
@@ -182,13 +195,7 @@ internal static partial class Program
         SetSelfUpdatePhase(state, status);
         HubLog.Write("selfupdate." + status, ("operation", state.OperationId), ("version", state.Version), ("code", errorCode));
         if (status == "recovery_required") return;
-        try
-        {
-            using var key = Env.OpenUserKey(RunOncePath, writable: true);
-            if (key?.GetValue("!" + SelfUpdateRunOnceName) is string command && command.EndsWith(state.OperationId, StringComparison.Ordinal))
-                key.DeleteValue("!" + SelfUpdateRunOnceName, throwOnMissingValue: false);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+        Platform.Current.ForgetAfterCrash(SelfUpdateRunOnceName, state.OperationId);
         try { ComponentWorkCache.Prune(Env.SelfUpdateRoot, [state.OperationId], DateTimeOffset.UtcNow); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
@@ -198,13 +205,14 @@ internal static partial class Program
     internal static int ExecuteSelfUpdate(string id)
     {
         SelfUpdateState? state = null;
+        var windowWasOpen = false;
         try
         {
             state = ReadSelfUpdate() ?? throw new InvalidDataException("Missing self-update journal.");
             if (state.OperationId != id || !IsSelfUpdateRunning(state)) return 0;
             var work = SelfUpdateWork(id);
             RejectReparsePoints(work);
-            if (!Env.IsRunningFrom(Path.Combine(work, "worker.exe"))) throw new InvalidDataException("Invalid worker identity.");
+            if (!Env.IsRunningFrom(Platform.Current.WorkerPath(work))) throw new InvalidDataException("Invalid worker identity.");
             var input = ReadJson<SelfUpdateInput>(Path.Combine(work, "input.json")) ?? throw new InvalidDataException("Missing input.");
             // The journal and the input are files anyone under this account can
             // write; the signed feed is what is trusted.
@@ -215,24 +223,24 @@ internal static partial class Program
             if (ComponentCatalogValidator.CompareVersions(state.Version, InstalledHubVersion()) < 0) throw new ComponentFailure("COMPONENT_NOT_NEWER");
 
             SetSelfUpdatePhase(state, "downloading");
-            var candidate = Path.Combine(work, "candidate.exe");
+            var download = Platform.Current.DownloadPath(work);
             Exception? last = null;
             var downloaded = false;
             foreach (var url in input.AssetUrls.Where(IsHubDownloadUrl).Distinct(StringComparer.Ordinal))
             {
                 try
                 {
-                    DownloadComponentFile(new ComponentDescriptor(state.Version, HubAssetName, url, state.Sha256, state.Size, null, null, null), candidate);
+                    DownloadComponentFile(new ComponentDescriptor(state.Version, Platform.Current.HubAssetName, url, state.Sha256, state.Size, null, null, null), download);
                     downloaded = true;
                     break;
                 }
                 catch (IOException error) { last = error; }
             }
             if (!downloaded) throw new IOException("Hub download failed.", last);
-            if (!ProbeUpdater(candidate, state.Version)) throw new ComponentFailure("UPDATER_PROBE_FAILED");
+            var candidate = Platform.Current.UnpackHub(download, work, state.Version);
 
             SetSelfUpdatePhase(state, "replacing");
-            var windowWasOpen = SingleInstance.Send("quit");
+            windowWasOpen = SingleInstance.Send("quit");
             // Both copies change under the gate and every product mutex: no
             // executor of any product runs while the hub's files are swapped.
             using (var locks = TakeEverything(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(60)))
@@ -241,7 +249,7 @@ internal static partial class Program
                 ReplaceHubCopies(candidate, work, state.Version);
             }
             FinishSelfUpdate(state, "succeeded");
-            if (windowWasOpen) StartHubWindow(afterUpdate: true);
+            if (windowWasOpen) Platform.Current.OpenHub(afterUpdate: true);
             return 0;
         }
         catch (Exception error)
@@ -255,6 +263,8 @@ internal static partial class Program
                     failure is not null && failure.Code.EndsWith("RECOVERY_REQUIRED", StringComparison.Ordinal) ? "recovery_required" : "failed",
                     failure?.Code ?? "HUB_UPDATE_FAILED");
             }
+            // The person has to allow it, and the window says where.
+            if (windowWasOpen && failure?.Code == ReplaceDenied) Platform.Current.OpenHub(afterUpdate: true);
             return 1;
         }
     }
@@ -263,28 +273,11 @@ internal static partial class Program
     // 1.x, from the MovieList releases under its old name. The SHA-256 from
     // the signed hub feed decides either way.
     private static bool IsHubDownloadUrl(string url) =>
-        url.StartsWith(HubReleasePrefix, StringComparison.Ordinal) && url.EndsWith("/" + HubAssetName, StringComparison.Ordinal)
+        url.StartsWith(HubReleasePrefix, StringComparison.Ordinal) && url.EndsWith("/" + Platform.Current.HubAssetName, StringComparison.Ordinal)
         || url.StartsWith(ComponentCatalogValidator.RepositoryPrefix, StringComparison.Ordinal) && url.EndsWith("/MovieListSetup.exe", StringComparison.Ordinal);
 
-    // The main copy first, then the copy at the old place if there is one. The
-    // caller holds the gate and every product mutex.
-    internal static void ReplaceHubCopies(string candidate, string work, string version)
-    {
-        bool Probe(string path) => ProbeUpdater(path, version);
-        ReplaceUpdaterFile(candidate, Env.MainExe, Path.Combine(work, "previous-main.exe"), Probe);
-        if (!File.Exists(Env.LegacyExe)) return;
-        try
-        {
-            ReplaceUpdaterFile(candidate, Env.LegacyExe, Path.Combine(work, "previous-legacy.exe"), Probe);
-        }
-        catch (ComponentFailure) { throw; }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            // The old copy stays whole and older: it hands calls to the newer
-            // main copy, and the next start brings it up to date.
-            HubLog.Write("selfupdate.legacy-kept", ("error", error.GetType().Name));
-        }
-    }
+    internal static void ReplaceHubCopies(string candidate, string work, string version) =>
+        Platform.Current.ReplaceHub(candidate, work, version);
 
     // A worker that died is noticed by any later call: the journal is closed
     // by what is on disk, so the client stops waiting.
@@ -325,17 +318,5 @@ internal static partial class Program
             return ErrorResponse("DISMISS_INVALID", "No matching component operation can be dismissed.");
         FinishSelfUpdate(state, "dismissed", state.ErrorCode);
         return new { success = true, operationId, status = "dismissed" };
-    }
-
-    internal static void StartHubWindow(bool afterUpdate)
-    {
-        try
-        {
-            var start = new ProcessStartInfo(File.Exists(Env.MainExe) ? Env.MainExe : Env.ProcessPath) { UseShellExecute = false };
-            start.ArgumentList.Add("--setup");
-            if (afterUpdate) start.ArgumentList.Add("--after-update");
-            Env.Spawn(start);
-        }
-        catch (Exception error) when (error is System.ComponentModel.Win32Exception or IOException or InvalidOperationException) { }
     }
 }

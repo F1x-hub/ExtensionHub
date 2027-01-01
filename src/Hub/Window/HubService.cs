@@ -1,6 +1,4 @@
-using System.Diagnostics;
 using System.Text.Json;
-using Microsoft.Win32;
 
 // What the hub window shows and does. The extensions decide when they update;
 // the window installs a product the first time, connects folders, starts an
@@ -18,12 +16,15 @@ internal static partial class Program
         var budget = refresh ? TimeSpan.FromSeconds(12) : TimeSpan.FromMilliseconds(1);
         MaintainSelfUpdate();
         RecoverStaleComponentOperation();
+        var hubExecutable = File.Exists(Env.MainExe) ? Env.MainExe : StableExecutable();
         var products = new List<object>();
+        var checks = new List<DateTimeOffset?>();
         foreach (var product in Products.All.OrderBy(product => product.Legacy ? 0 : 1))
         {
             var config = LoadConfig(product);
             if (config is not null) MaintainProduct(product, config);
             var feed = GetProductFeed(product, budget, refresh);
+            checks.Add(feed.CheckedAt);
             var state = ViewJournal(product, config);
             var installed = config is null ? null : ReadCurrentManifestVersion(config.ExtensionPath);
             var latest = feed.Metadata?.Version;
@@ -31,10 +32,11 @@ internal static partial class Program
             products.Add(new
             {
                 id = product.Id,
-                name = product.Name,
+                name = product.Name.Russian,
                 connected = config is not null,
                 configured = config is not null && IsConfiguredExtension(product, config),
-                registered = config is not null && IsRegisteredEverywhere(product, File.Exists(Env.MainExe) ? Env.MainExe : StableExecutable()),
+                registered = config is not null && IsRegisteredEverywhere(product, hubExecutable),
+                browsers = config is null ? null : Platform.Current.ReadRegistration(product, hubExecutable),
                 path = config?.ExtensionPath,
                 defaultPath = DefaultFolder(product),
                 installedVersion = installed?.ToString(),
@@ -42,6 +44,7 @@ internal static partial class Program
                 updateAvailable = latest is not null && installed is not null && CompareVersions(latest, installed) > 0,
                 notes = feed.Metadata?.Notes,
                 feedError = feed.Error,
+                checkedAt = feed.CheckedAt,
                 stale = feed.Stale,
                 requiredHubVersion = feed.RequiredHubVersion,
                 bindingVerified = config?.BindingVerified == true,
@@ -66,15 +69,18 @@ internal static partial class Program
         }
 
         var hubFeed = GetHubFeed(budget, refresh);
+        checks.Add(hubFeed.CheckedAt);
         var self = ReadSelfUpdate();
         var installedHub = InstalledHubVersion();
         var hubLatest = hubFeed.Metadata?.Version;
-        var suite = ReadSuiteInventory();
+        var suite = Platform.Current.ReadPlayer();
         ComponentDescriptor? suiteDescriptor = null;
         catalog?.Catalog?.Components.TryGetValue("mediaPlayerSuite", out suiteDescriptor);
         return new
         {
             success = true,
+            // Everything shown is at least this fresh; missing while one feed was never read.
+            checkedAt = checks.Contains(null) ? null : checks.Min(),
             hub = new
             {
                 version = UpdaterVersion,
@@ -107,7 +113,18 @@ internal static partial class Program
 
     internal static object WindowResult(EngineResult result) => result.Ok
         ? new { success = true, status = result.State?.Status, version = result.State?.Version }
-        : ErrorResponse(result.Code ?? "HUB_ACTION_FAILED", result.Message ?? "");
+        : new
+        {
+            success = false,
+            errorCode = result.Code ?? "HUB_ACTION_FAILED",
+            // The Russian sentence, for the present page; the values are for a page with its own texts.
+            error = result.Message ?? "",
+            detail = result.Problem?.Detail,
+            path = result.Problem?.Path,
+            productId = result.Problem?.ProductId,
+            otherProductId = result.Problem?.OtherProductId,
+            reason = result.Problem?.Reason
+        };
 
     internal static object StartPlayer(ComponentFeed? catalog, bool install)
     {
@@ -118,31 +135,11 @@ internal static partial class Program
     internal static object OpenKnownFolder(string? target)
     {
         var path = target == "player"
-            ? ReadSuiteInventory().InstallPath
+            ? Platform.Current.ReadPlayer().InstallPath
             : Products.Find(target) is { } product ? LoadConfig(product)?.ExtensionPath : null;
         if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
             return ErrorResponse("FOLDER_UNAVAILABLE", "The folder does not exist.");
-        Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = false, ArgumentList = { path } })?.Dispose();
+        Platform.Current.OpenFolder(path);
         return new { success = true };
-    }
-
-    // ShellExecute has no handler for chrome:// addresses, so the browser
-    // itself is started with the page as its argument.
-    internal static bool OpenExtensionsPage(string? browser)
-    {
-        var (executable, page) = browser == "edge" ? ("msedge.exe", "edge://extensions/") : ("chrome.exe", "chrome://extensions/");
-        foreach (var hive in new[] { Registry.CurrentUser, Registry.LocalMachine })
-        {
-            try
-            {
-                using var key = hive.OpenSubKey($@"Software\Microsoft\Windows\CurrentVersion\App Paths\{executable}");
-                var path = key?.GetValue(null) as string;
-                if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) continue;
-                Process.Start(new ProcessStartInfo(path) { UseShellExecute = false, ArgumentList = { page } })?.Dispose();
-                return true;
-            }
-            catch (Exception error) when (error is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException) { }
-        }
-        return false;
     }
 }

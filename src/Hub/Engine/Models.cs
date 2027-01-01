@@ -129,8 +129,10 @@ internal static partial class Program
         public string Signature { get; set; } = string.Empty;
     }
 
-    internal sealed record EngineResult(bool Ok, string? Code = null, string? Message = null, OperationState? State = null)
+    // Problem carries the values of a failure; Message is its sentence.
+    internal sealed record EngineResult(bool Ok, string? Code = null, string? Message = null, OperationState? State = null, Problem? Problem = null)
     {
+        public static EngineResult Fail(Problem problem) => new(false, problem.Code, Problems.Russian(problem), Problem: problem);
         public static EngineResult Fail(string code, string message) => new(false, code, message);
         public static EngineResult Done(OperationState? state = null) => new(true, State: state);
     }

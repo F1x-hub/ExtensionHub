@@ -9,7 +9,12 @@ internal static partial class Program
 
     private static HttpClient NewClient()
     {
+#if HUB_TEST_CHANNEL && HUB_MAC
+        var client = TestKit.Exists ? new HttpClient(new TestKit()) : new HttpClient();
+        client.Timeout = Timeout.InfiniteTimeSpan;
+#else
         var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+#endif
         client.DefaultRequestHeaders.UserAgent.ParseAdd("ExtensionHub/" + UpdaterVersion);
         return client;
     }

@@ -2,6 +2,13 @@
   <PropertyGroup Condition="'$(HubChannel)' == 'test'">
     <DefineConstants>$(DefineConstants);HUB_TEST_CHANNEL</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(HubMac)' == 'true'">
+    <DefineConstants>$(DefineConstants);HUB_MAC</DefineConstants>
+  </PropertyGroup>
+  <!-- net10.0 is for every system; this build is for one. -->
+  <ItemGroup Condition="'$(HubMac)' == 'true'">
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute"><_Parameter1>macos</_Parameter1></AssemblyAttribute>
+  </ItemGroup>
   <Target Name="CheckHubChannel" BeforeTargets="BeforeBuild">
     <Error Condition="'$(HubChannel)' != 'release' and '$(HubChannel)' != 'test'"
            Text="HubChannel must be release or test, not '$(HubChannel)'." />

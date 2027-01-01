@@ -1,8 +1,4 @@
-using System.Runtime.InteropServices;
 using System.Text.Json;
-using Microsoft.Win32.SafeHandles;
-
-internal sealed record FolderRefusal(string Code, string Message);
 
 // Two paths name one folder when the volume serial and the file id are equal.
 // Strings do not decide it: IRAKL~1, subst drives and different spellings of
@@ -27,90 +23,29 @@ internal enum FolderUse
 
 // Folders the hub refuses to connect, replace, move or delete. Checked when a
 // folder is connected, before every replacement and before every move during
-// recovery. Every refusal is explained to the user in Russian.
+// recovery. A refusal is a code with values; Core/Problem.cs has the sentences.
 internal static class FolderRules
 {
     private const int MaxTreeEntries = 50_000;
     private const long MaxManifestBytes = 1024 * 1024;
 
-    public static FolderRefusal? Check(HubEnvironment env, Product product, string path, FolderUse use,
+    public static Problem? Check(HubEnvironment env, Product product, string path, FolderUse use,
         IReadOnlyList<(Product Product, string Path)> otherProducts)
     {
         string full;
         try
         {
             if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
-                return new("FOLDER_PATH_INVALID", "Укажите полный путь к папке расширения.");
+                return new Problem("FOLDER_PATH_INVALID") { Detail = "not_full" };
             full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         }
         catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException)
         {
-            return new("FOLDER_PATH_INVALID", "Путь к папке записан неверно.");
+            return new Problem("FOLDER_PATH_INVALID");
         }
 
-        if (full.StartsWith(@"\\", StringComparison.Ordinal))
-            return new("FOLDER_NETWORK", "Папка на сетевом диске не подходит: хаб не может надёжно заменить её при обновлении.");
-        var root = Path.GetPathRoot(full);
-        if (string.IsNullOrEmpty(root) || root.Length < 3)
-            return new("FOLDER_PATH_INVALID", "Путь к папке записан неверно.");
-        if (string.Equals(Path.TrimEndingDirectorySeparator(root), full, StringComparison.OrdinalIgnoreCase) || full.Length <= 3)
-            return new("FOLDER_PROTECTED", "Корень диска нельзя подключить: при обновлении хаб заменяет папку целиком.");
-        if (IsSubstDrive(root))
-            return new("FOLDER_SUBST", "Диск создан командой subst. Укажите настоящий путь к папке.");
-        try
-        {
-            if (new DriveInfo(root).DriveType == DriveType.Network)
-                return new("FOLDER_NETWORK", "Папка на сетевом диске не подходит: хаб не может надёжно заменить её при обновлении.");
-        }
-        catch (Exception error) when (error is ArgumentException or IOException or UnauthorizedAccessException) { }
-
-        if (File.Exists(full))
-            return new("FOLDER_PATH_INVALID", "Это файл, а нужна папка.");
+        if (Platform.Current.CheckPlace(env, full, use) is { } misplaced) return misplaced;
         var exists = Directory.Exists(full);
-        if (!exists && use is not (FolderUse.Fresh or FolderUse.Recover))
-            return new("FOLDER_MISSING", "Папка не найдена.");
-
-        // Reparse points on the way to the folder: a junction or a link would
-        // make the hub move or delete something else than the user sees.
-        for (var current = new DirectoryInfo(full); current is not null; current = current.Parent)
-        {
-            if (!current.Exists) continue;
-            if ((current.Attributes & FileAttributes.ReparsePoint) != 0)
-                return new("FOLDER_REPARSE", $"В пути к папке есть ссылка или точка соединения ({current.FullName}). Укажите настоящую папку.");
-        }
-
-        var identity = exists ? Identify(full) : null;
-        if (exists && identity is null)
-            return new("FOLDER_PATH_INVALID", "Папку не удалось открыть.");
-        if (identity is not null && identity.FinalPath.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase))
-            return new("FOLDER_NETWORK", "Папка на сетевом диске не подходит: хаб не может надёжно заменить её при обновлении.");
-
-        // Folders that are too important to be moved as a whole, and the hub's own.
-        foreach (var (folder, name) in new (string?, string)[]
-        {
-            (env.UserProfile, "профиль пользователя"), (env.Desktop, "«Рабочий стол»"),
-            (env.Documents, "«Документы»"), (env.Downloads, "«Загрузки»")
-        })
-        {
-            if (string.IsNullOrWhiteSpace(folder)) continue;
-            if (IsInsideOrSame(folder, full))
-                return new("FOLDER_PROTECTED", $"Нельзя подключить {name} целиком: при обновлении хаб заменяет папку целиком. Выберите отдельную папку расширения.");
-        }
-        foreach (var (folder, name) in new (string?, string)[]
-        {
-            (env.ProgramFiles, "Program Files"), (env.ProgramFilesX86, "Program Files"), (env.Windows, "Windows"),
-            (env.HubRoot, "папке хаба"), (env.LegacyRoot, "папке хаба")
-        }.Concat(env.OtherChannelRoots.Select(other => ((string?)other, "папке хаба"))))
-        {
-            if (string.IsNullOrWhiteSpace(folder)) continue;
-            if (IsInsideOrSame(full, folder) || IsInsideOrSame(folder, full))
-                return new("FOLDER_PROTECTED", $"Папка расширения не может лежать в {name}.");
-        }
-        foreach (var oneDrive in OneDriveFolders(env))
-        {
-            if (IsInsideOrSame(full, oneDrive) || IsInsideOrSame(oneDrive, full))
-                return new("FOLDER_ONEDRIVE", "Папка лежит в OneDrive. Синхронизация держит файлы и возвращает перенесённые папки, обновление сломается. Перенесите расширение в обычную папку.");
-        }
 
         // Replacing a folder moves it away as a whole: another product inside
         // it, or around it, would disappear with it.
@@ -118,26 +53,26 @@ internal static class FolderRules
         {
             if (string.Equals(other.Id, product.Id, StringComparison.Ordinal) || string.IsNullOrWhiteSpace(otherPath)) continue;
             if (IsInsideOrSame(full, otherPath) || IsInsideOrSame(otherPath, full))
-                return new("FOLDER_OTHER_PRODUCT", $"Эта папка пересекается с папкой {other.Name}. У каждого расширения должна быть своя отдельная папка.");
+                return new Problem("FOLDER_OTHER_PRODUCT") { ProductId = product.Id, OtherProductId = other.Id, Path = otherPath };
         }
 
         for (var current = new DirectoryInfo(full); current is not null; current = current.Parent)
         {
             var git = Path.Combine(current.FullName, ".git");
             if (Directory.Exists(git) || File.Exists(git))
-                return new("FOLDER_GIT", $"Папка лежит в репозитории Git ({current.FullName}). Хаб заменяет папку целиком и не трогает рабочие копии. Подключите папку с релизной сборкой.");
+                return new Problem("FOLDER_GIT") { Path = current.FullName };
         }
         if (IsDevOutputPath(full))
-            return new("FOLDER_DEV_BUILD", "Это dev-сборка. Хаб обновляет только релизные сборки: подключите папку с релизом.");
+            return new Problem("FOLDER_DEV_BUILD");
 
         if (!exists || use == FolderUse.Recover) return null;
-        if (use == FolderUse.Fresh && !Directory.EnumerateFileSystemEntries(full).Any()) return null;
+        if (use == FolderUse.Fresh && Program.IsEmptyFolder(full)) return null;
 
         var manifest = Path.Combine(full, "manifest.json");
         if (!File.Exists(manifest))
             return use == FolderUse.Fresh
-                ? new("FOLDER_NOT_EMPTY", $"Папка не пуста и в ней нет {product.Name}. Выберите пустую папку.")
-                : new("FOLDER_NO_MANIFEST", $"В этой папке нет {product.Name} (файла manifest.json). Подключить можно только папку, где расширение уже лежит. Если его ещё нет на компьютере, нажмите «Установить».");
+                ? new Problem("FOLDER_NOT_EMPTY") { ProductId = product.Id }
+                : new Problem("FOLDER_NO_MANIFEST") { ProductId = product.Id };
         string? key;
         bool dev;
         try
@@ -151,27 +86,22 @@ internal static class FolderRules
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
-            return new("FOLDER_NO_MANIFEST", "manifest.json в папке не читается.");
+            return new Problem("FOLDER_NO_MANIFEST") { Detail = "unreadable", ProductId = product.Id };
         }
         if (string.IsNullOrWhiteSpace(key))
-            return new("FOLDER_NO_KEY", $"В manifest.json нет поля key. Это не релизная сборка {product.Name}.");
+            return new Problem("FOLDER_NO_KEY") { ProductId = product.Id };
         string extensionId;
         try { extensionId = Program.ComputeExtensionId(key); }
-        catch (FormatException) { return new("FOLDER_NO_KEY", "Поле key в manifest.json испорчено."); }
+        catch (FormatException) { return new Problem("FOLDER_NO_KEY") { Detail = "damaged", ProductId = product.Id }; }
         if (!string.Equals(extensionId, product.ExtensionId, StringComparison.Ordinal))
-        {
-            var owner = Products.ByExtensionId(extensionId);
-            return new("FOLDER_WRONG_EXTENSION", owner is null
-                ? $"В этой папке другое расширение, не {product.Name}."
-                : $"В этой папке {owner.Name}, а не {product.Name}. Подключите её в карточке {owner.Name}.");
-        }
+            return new Problem("FOLDER_WRONG_EXTENSION") { ProductId = product.Id, OtherProductId = Products.ByExtensionId(extensionId)?.Id };
         if (dev)
-            return new("FOLDER_DEV_BUILD", "Это dev-сборка. Хаб обновляет только релизные сборки: подключите папку с релизом.");
+            return new Problem("FOLDER_DEV_BUILD");
 
         return CheckTree(full);
     }
 
-    private static FolderRefusal? CheckTree(string root)
+    private static Problem? CheckTree(string root)
     {
         var pending = new Stack<string>();
         pending.Push(root);
@@ -183,10 +113,10 @@ internal static class FolderRules
                 foreach (var entry in Directory.EnumerateFileSystemEntries(directory))
                 {
                     if (++count > MaxTreeEntries)
-                        return new("FOLDER_TOO_LARGE", "В папке слишком много файлов для расширения. Проверьте, что выбрана папка расширения, а не папка выше.");
+                        return new Problem("FOLDER_TOO_LARGE");
                     var attributes = File.GetAttributes(entry);
                     if ((attributes & FileAttributes.ReparsePoint) != 0)
-                        return new("FOLDER_REPARSE", $"Внутри папки есть ссылка или точка соединения ({entry}). Хаб не заменяет такие папки.");
+                        return new Problem("FOLDER_REPARSE") { Detail = "inside", Path = entry };
                     if ((attributes & FileAttributes.Directory) != 0)
                     {
                         pending.Push(entry);
@@ -195,13 +125,13 @@ internal static class FolderRules
                     if (!string.Equals(directory, root, StringComparison.OrdinalIgnoreCase)
                         && string.Equals(Path.GetFileName(entry), "manifest.json", StringComparison.OrdinalIgnoreCase)
                         && IsExtensionManifest(entry))
-                        return new("FOLDER_NESTED_EXTENSION", $"Внутри папки лежит ещё одно расширение ({Path.GetDirectoryName(entry)}). При обновлении оно пропало бы. Вынесите его в отдельную папку.");
+                        return new Problem("FOLDER_NESTED_EXTENSION") { Path = Path.GetDirectoryName(entry) };
                 }
             }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            return new("FOLDER_PATH_INVALID", "Папку не удалось прочитать целиком: " + error.Message);
+            return new Problem("FOLDER_PATH_INVALID") { Detail = "cannot_read", Reason = error.Message };
         }
         return null;
     }
@@ -243,28 +173,6 @@ internal static class FolderRules
         return false;
     }
 
-    private static IEnumerable<string> OneDriveFolders(HubEnvironment env)
-    {
-        if (env.OneDriveFoldersOverride is not null) return env.OneDriveFoldersOverride().ToArray();
-        var result = new List<string>();
-        foreach (var name in new[] { "OneDrive", "OneDriveConsumer", "OneDriveCommercial" })
-        {
-            var value = Environment.GetEnvironmentVariable(name);
-            if (!string.IsNullOrWhiteSpace(value)) result.Add(value);
-        }
-        try
-        {
-            using var accounts = env.OpenUserKey(@"Software\Microsoft\OneDrive\Accounts");
-            foreach (var account in accounts?.GetSubKeyNames() ?? [])
-            {
-                using var key = accounts!.OpenSubKey(account);
-                if (key?.GetValue("UserFolder") is string folder && !string.IsNullOrWhiteSpace(folder)) result.Add(folder);
-            }
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
-        return result.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-    }
-
     // True when path is container or lies inside it. Compared by folder
     // identity while walking up from path, never by text.
     public static bool IsInsideOrSame(string path, string container)
@@ -291,94 +199,5 @@ internal static class FolderRules
         return a is not null && b is not null && a.Same(b);
     }
 
-    public static FolderIdentity? Identify(string path)
-    {
-        using var handle = CreateFileW(path, 0, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open,
-            FileFlagBackupSemantics, IntPtr.Zero);
-        if (handle.IsInvalid) return null;
-        var buffer = new char[1024];
-        var length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Length, 0);
-        if (length == 0) return null;
-        if (length > buffer.Length)
-        {
-            buffer = new char[length + 1];
-            length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Length, 0);
-            if (length == 0 || length > buffer.Length) return null;
-        }
-        var finalPath = new string(buffer, 0, (int)length);
-        if (GetFileInformationByHandleEx(handle, FileIdInfoClass, out FileIdInfo extended, (uint)Marshal.SizeOf<FileIdInfo>()))
-            return new FolderIdentity(extended.VolumeSerialNumber, extended.FileIdLow, extended.FileIdHigh, finalPath);
-        if (!GetFileInformationByHandle(handle, out var info)) return null;
-        return new FolderIdentity(info.VolumeSerialNumber, ((ulong)info.FileIndexHigh << 32) | info.FileIndexLow, 0, finalPath);
-    }
-
-    private static bool IsSubstDrive(string root)
-    {
-        if (root.Length < 2 || root[1] != ':') return false;
-        var buffer = new char[1024];
-        var length = QueryDosDeviceW(root[..2], buffer, (uint)buffer.Length);
-        if (length == 0) return false;
-        var target = new string(buffer, 0, Array.IndexOf(buffer, '\0') is var end and >= 0 ? end : (int)length);
-        // A subst drive maps to "\??\C:\folder"; a real volume to "\Device\HarddiskVolumeN".
-        return target.StartsWith(@"\??\", StringComparison.Ordinal);
-    }
-
-    public static string? KnownDownloadsFolder()
-    {
-        var id = new Guid("374DE290-123F-4565-9164-39C4925E467B");
-        try
-        {
-            if (SHGetKnownFolderPath(ref id, 0, IntPtr.Zero, out var pointer) != 0) return null;
-            try { return Marshal.PtrToStringUni(pointer); }
-            finally { Marshal.FreeCoTaskMem(pointer); }
-        }
-        catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException) { return null; }
-    }
-
-    private const uint FileFlagBackupSemantics = 0x02000000;
-    private const int FileIdInfoClass = 18;
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct FileIdInfo
-    {
-        public ulong VolumeSerialNumber;
-        public ulong FileIdLow;
-        public ulong FileIdHigh;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct ByHandleFileInformation
-    {
-        public uint FileAttributes;
-        public System.Runtime.InteropServices.ComTypes.FILETIME CreationTime;
-        public System.Runtime.InteropServices.ComTypes.FILETIME LastAccessTime;
-        public System.Runtime.InteropServices.ComTypes.FILETIME LastWriteTime;
-        public uint VolumeSerialNumber;
-        public uint FileSizeHigh;
-        public uint FileSizeLow;
-        public uint NumberOfLinks;
-        public uint FileIndexHigh;
-        public uint FileIndexLow;
-    }
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern SafeFileHandle CreateFileW(string fileName, uint access, FileShare share, IntPtr security,
-        FileMode mode, uint flags, IntPtr template);
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern uint GetFinalPathNameByHandleW(SafeFileHandle handle, [Out] char[] path, uint length, uint flags);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetFileInformationByHandleEx(SafeFileHandle handle, int infoClass, out FileIdInfo info, uint size);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetFileInformationByHandle(SafeFileHandle handle, out ByHandleFileInformation info);
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern uint QueryDosDeviceW(string device, [Out] char[] target, uint length);
-
-    [DllImport("shell32.dll")]
-    private static extern int SHGetKnownFolderPath(ref Guid id, uint flags, IntPtr token, out IntPtr path);
+    public static FolderIdentity? Identify(string path) => Platform.Current.Identify(path);
 }

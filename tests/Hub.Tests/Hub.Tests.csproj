@@ -1,16 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>$(HubFramework)</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
-    <UseWindowsForms>true</UseWindowsForms>
+    <UseWindowsForms Condition="'$(HubMac)' != 'true'">true</UseWindowsForms>
     <SelfContained>true</SelfContained>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RuntimeIdentifier>$(HubRuntime)</RuntimeIdentifier>
   </PropertyGroup>
   <ItemGroup>
     <!-- The conversation the client tests replay against their fake hub; see ClientContract.cs. -->
     <None Include="../../contracts/client-v2/*.json" Link="contracts/client-v2/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../tools/test-channel/extension-keys.json" Link="test-channel/extension-keys.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- What hubs 1.x did and the media player: both only on Windows. -->
+  <ItemGroup Condition="'$(HubMac)' == 'true'">
+    <Compile Remove="LegacyChecks.cs;ComponentRegressionFixtures.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Hub/ExtensionHub.csproj" />

@@ -2,13 +2,20 @@ using System.Reflection;
 
 internal sealed record SigningKey(string KeyId, string Pem);
 
+// What people read. It never reaches the disk, a protocol or an address: those
+// use the id. In a Russian sentence a translated name stands in quotes.
+internal sealed record DisplayName(string Russian, string English)
+{
+    public string RussianInSentence => Russian == English ? Russian : $"«{Russian}»";
+}
+
 // One row of the product table. The extension never tells the hub an address,
 // a key or an id: everything comes from here. A new extension is a new row and
 // a new hub release.
 internal sealed class Product
 {
     public required string Id { get; init; }
-    public required string Name { get; init; }
+    public required DisplayName Name { get; init; }
     public required string ExtensionId { get; init; }
     public required string HostName { get; init; }
     // State folder, relative to LocalAppData.
@@ -21,9 +28,11 @@ internal sealed class Product
     public required string ArchivePrefix { get; init; }
     // GitHub "owner/name" of the releases that carry the feed and the archive.
     public required string ReleaseRepository { get; init; }
+    // Other names of the same repository a signed feed may use for its archive.
+    public IReadOnlyList<string> OtherRepositories { get; init; } = [];
     public string? MirrorLatestRoot { get; init; }
     public string? MirrorAssetUrl { get; init; }
-    // Default install folder, relative to LocalAppData.
+    // Default install folder, relative to ExtensionsRoot of the environment.
     public required string DefaultFolder { get; init; }
     // MovieList only: protocol v1, the schema 1 feed and the file formats of hubs 1.x.
     public bool Legacy { get; init; }
@@ -33,6 +42,7 @@ internal sealed class Product
 
     public string Origin => $"chrome-extension://{ExtensionId}/";
     public string ReleasePrefix => $"https://github.com/{ReleaseRepository}/releases/download/";
+    public IEnumerable<string> ReleasePrefixes => OtherRepositories.Select(repository => $"https://github.com/{repository}/releases/download/").Prepend(ReleasePrefix);
     public string LatestRoot => $"https://github.com/{ReleaseRepository}/releases/latest/download/";
     public string ArchiveName(string version) => $"{ArchivePrefix}{version}.zip";
 
@@ -44,10 +54,18 @@ internal static class Products
     public static readonly Product MovieList = new()
     {
         Id = "movielist",
-        Name = "MovieList",
+        Name = new("Сеанс", "Screening"),
         ExtensionId = Channel.MovieListExtensionId,
         HostName = "com.movielist.updater" + Channel.HostSuffix,
+#if HUB_MAC
+        // No hub 1.x ever ran on a Mac, so nothing there has an old name.
+        StateFolder = Path.Combine("ExtensionHub", "products", "movielist"),
+        DefaultFolder = "Screening",
+        OtherRepositories = ["F1x-hub/Screening"],
+#else
         StateFolder = "MovieListExtensionUpdater",
+        DefaultFolder = Path.Combine("MovieList", "Extension"),
+#endif
         WorkFolderName = ".movielist-updater",
         MutexName = @"Global\MovieListExtensionUpdater.Apply",
         RunOnceName = "MovieListExtensionUpdaterRecovery" + Channel.NameTag,
@@ -55,16 +73,16 @@ internal static class Products
         ReleaseRepository = "F1x-hub/MovieListExtension",
         MirrorLatestRoot = "https://movielistdb-13208-updates.web.app/updates/latest/",
         MirrorAssetUrl = "https://movielistdb-13208-updates.web.app/updates/latest/MovieList-extension-latest.zip",
-        DefaultFolder = Path.Combine("MovieList", "Extension"),
         Legacy = true,
-        // The media player is one per machine: a test hub leaves it to the release hub.
-        HasComponents = !Channel.IsTest
+        // The media player is one per machine: a test hub leaves it to the release
+        // hub. There is none for macOS.
+        HasComponents = !Channel.IsTest && !OperatingSystem.IsMacOS()
     };
 
     public static readonly Product Binder = new()
     {
         Id = "binder",
-        Name = "Binder",
+        Name = new("Binder", "Binder"),
         ExtensionId = Channel.BinderExtensionId,
         HostName = "com.binder.updater" + Channel.HostSuffix,
         StateFolder = Path.Combine("ExtensionHub", "products", "binder"),
@@ -77,7 +95,11 @@ internal static class Products
         // workflow publishes the latest release there.
         MirrorLatestRoot = "https://binder-54fb1-updates.web.app/updates/latest/",
         MirrorAssetUrl = "https://binder-54fb1-updates.web.app/updates/latest/Binder-extension-latest.zip",
+#if HUB_MAC
+        DefaultFolder = "Binder",
+#else
         DefaultFolder = Path.Combine("Binder", "Extension"),
+#endif
         RequiresReleaseMark = true
     };
 

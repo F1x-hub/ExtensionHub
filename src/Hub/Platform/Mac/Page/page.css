@@ -1,0 +1,10 @@
+:root { color-scheme: light dark; font: 14px/1.45 system-ui; }
+body { margin: 20px 24px; max-width: 760px; }
+h1 { font-size: 20px; margin: 0 0 12px; }
+h1 small { font-weight: 400; opacity: .7; }
+h2 { font-size: 16px; margin: 0 0 6px; }
+section { border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent); padding: 14px 0; }
+p { margin: 4px 0; overflow-wrap: anywhere; }
+button { font: inherit; margin: 8px 8px 0 0; padding: 4px 12px; }
+#message { min-height: 1.45em; font-weight: 600; }
+#message.bad, .bad { color: light-dark(#b3261e, #ff9a91); }

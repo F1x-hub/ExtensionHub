@@ -11,7 +11,7 @@ internal static partial class Program
     // The hub UI is bundled HTML served from embedded resources on a private
     // origin. It talks to this window only through WebView2 web messages; the
     // page cannot pass a path or command that the host does not check itself.
-    private sealed class HubWindow : Form
+    internal sealed class HubWindow : Form
     {
         // .invalid never resolves; every request to it is answered here.
         private const string Origin = "https://extension-hub.invalid/";
@@ -19,9 +19,7 @@ internal static partial class Program
             + "connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
         private readonly WebView2 view = new() { Dock = DockStyle.Fill };
         private readonly CancellationTokenSource closing = new();
-        private readonly bool installBusy;
-        private ComponentFeed? catalog;
-        private int busy;
+        private readonly WindowActions actions;
 
         public static bool IsRuntimeAvailable()
         {
@@ -31,7 +29,7 @@ internal static partial class Program
 
         public HubWindow(bool installBusy)
         {
-            this.installBusy = installBusy;
+            actions = new WindowActions(installBusy, () => BeginInvoke(Close));
             Text = "Extension Hub" + Channel.DisplaySuffix;
             Width = 980;
             Height = 760;
@@ -144,105 +142,17 @@ internal static partial class Program
                     Reply(id, CopyText(args));
                     return;
             }
-            _ = Task.Run(() =>
-            {
-                object result;
-                try { result = RunAction(action, args); }
-                catch (Exception error) when (error is not OutOfMemoryException)
-                {
-                    HubLog.Write("window.action-failed", ("action", action), ("error", (error as ComponentFailure)?.Code ?? error.GetType().Name));
-                    result = ErrorResponse((error as ComponentFailure)?.Code ?? "HUB_ACTION_FAILED", error.Message);
-                }
-                Reply(id, result);
-            });
-        }
-
-        private object RunAction(string? action, JsonElement args)
-        {
-            var product = Products.Find(ReadString(args, "productId"));
-            switch (action)
-            {
-                case "status":
-                {
-                    var refresh = ReadBoolean(args, "refresh");
-                    // The catalog is the player's; without MovieList nobody asks for it.
-                    if (refresh && LoadConfig(Products.MovieList) is not null) catalog = FetchComponentCatalog();
-                    return HubStatus(catalog, refresh);
-                }
-                case "connectFolder":
-                    if (product is null) return ErrorResponse("PRODUCT_UNKNOWN", "Unknown product.");
-                    return Exclusive(() => WindowResult(ConnectFolder(product, ReadString(args, "folder"))));
-                case "installTarget":
-                {
-                    if (product is null) return ErrorResponse("PRODUCT_UNKNOWN", "Unknown product.");
-                    var target = InstallTarget(product, ReadString(args, "folder"), out var path);
-                    return target.Ok ? new { success = true, path } : WindowResult(target);
-                }
-                case "installProduct":
-                    if (product is null) return ErrorResponse("PRODUCT_UNKNOWN", "Unknown product.");
-                    return Exclusive(() => WindowResult(InstallProduct(product, ReadString(args, "folder"))));
-                case "updateProduct":
-                    if (product is null) return ErrorResponse("PRODUCT_UNKNOWN", "Unknown product.");
-                    return Exclusive(() => WindowResult(UpdateProductFromWindow(product)));
-                case "rollback":
-                    if (product is null) return ErrorResponse("PRODUCT_UNKNOWN", "Unknown product.");
-                    return Exclusive(() => WindowResult(RollbackCore(product)));
-                case "resolveRecovery":
-                    if (product is null) return ErrorResponse("PRODUCT_UNKNOWN", "Unknown product.");
-                    return Exclusive(() => WindowResult(ResolveManualRecovery(product, ReadBoolean(args, "restore"))));
-                case "openExtensionsPage":
-                    return OpenExtensionsPage(ReadString(args, "browser"))
-                        ? new { success = true }
-                        : ErrorResponse("BROWSER_NOT_FOUND", "The browser was not found.");
-                case "openFolder":
-                    return OpenKnownFolder(ReadString(args, "target"));
-                case "installPlayer":
-                case "updatePlayer":
-                    return Exclusive(() =>
-                    {
-                        catalog ??= FetchComponentCatalog();
-                        return StartPlayer(catalog, install: action == "installPlayer");
-                    });
-                case "updateHub":
-                    return Exclusive(() => WindowResult(StartSelfUpdateFromFeed(null, force: true)));
-                case "dismissComponent":
-                    return DismissComponentOperationCore(ReadString(args, "operationId"));
-                case "restartHub":
-                    return RestartIntoInstalledHub();
-                case "environment":
-                    return new { success = true, installBusy };
-                default:
-                    return ErrorResponse("ACTION_UNSUPPORTED", "Unsupported hub action.");
-            }
-        }
-
-        // One long-running hub action at a time; repeated clicks get a clear answer.
-        private object Exclusive(Func<object> work)
-        {
-            if (Interlocked.Exchange(ref busy, 1) == 1) return ErrorResponse("HUB_BUSY", "Another hub action is running.");
-            try { return work(); }
-            finally { Volatile.Write(ref busy, 0); }
-        }
-
-        // After a self-update the installed executable is newer than this
-        // window's image; start it and close this window.
-        private object RestartIntoInstalledHub()
-        {
-            if (ComponentCatalogValidator.CompareVersions(InstalledHubVersion(), UpdaterVersion) <= 0)
-                return ErrorResponse("HUB_NOT_UPDATED", "The installed hub is not newer than this window.");
-            StartHubWindow(afterUpdate: true);
-            BeginInvoke(Close);
-            return new { success = true };
+            _ = Task.Run(() => Reply(id, actions.Run(action, args)));
         }
 
         private object ChooseFolder(JsonElement args)
         {
             using var dialog = new FolderBrowserDialog
             {
-                Description = ReadString(args, "title") ?? "Выберите папку",
+                Description = WindowActions.ReadString(args, "title") ?? "Выберите папку",
                 UseDescriptionForTitle = true,
                 ShowNewFolderButton = true,
-                InitialDirectory = ReadString(args, "initial") ?? ""
+                InitialDirectory = WindowActions.ReadString(args, "initial") ?? ""
             };
             return dialog.ShowDialog(this) == DialogResult.OK
                 ? new { success = true, path = dialog.SelectedPath }
@@ -251,7 +161,7 @@ internal static partial class Program
 
         private static object CopyText(JsonElement args)
         {
-            var text = ReadString(args, "text");
+            var text = WindowActions.ReadString(args, "text");
             if (string.IsNullOrEmpty(text) || text.Length > 2048) return ErrorResponse("COPY_INVALID", "Nothing to copy.");
             try { Clipboard.SetText(text); return new { success = true }; }
             catch (ExternalException) { return ErrorResponse("CLIPBOARD_BUSY", "The clipboard is busy."); }
@@ -270,13 +180,6 @@ internal static partial class Program
             }
             catch (Exception error) when (error is ObjectDisposedException or InvalidOperationException) { }
         }
-
-        private static string? ReadString(JsonElement args, string name) =>
-            args.ValueKind == JsonValueKind.Object && args.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
-                ? value.GetString() : null;
-
-        private static bool ReadBoolean(JsonElement args, string name) =>
-            args.ValueKind == JsonValueKind.Object && args.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
 
         private static bool IsLightTheme()
         {
@@ -319,7 +222,7 @@ internal static partial class Program
 
     // Shown when the WebView2 runtime is missing: connecting a folder stays
     // possible, everything else needs the full window.
-    private sealed class SetupForm : Form
+    internal sealed class SetupForm : Form
     {
         private readonly ComboBox productBox = new() { Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDownList };
         private readonly TextBox pathBox = new() { Dock = DockStyle.Fill };
@@ -336,7 +239,7 @@ internal static partial class Program
             Height = 380;
             MinimumSize = new Size(640, 380);
             StartPosition = FormStartPosition.CenterScreen;
-            foreach (var product in Products.All) productBox.Items.Add(product.Name);
+            foreach (var product in Products.All) productBox.Items.Add(product.Name.Russian);
             productBox.SelectedIndex = 0;
             productBox.SelectedIndexChanged += (_, _) => pathBox.Text = LoadConfig(Selected)?.ExtensionPath ?? "";
             pathBox.Text = LoadConfig(Selected)?.ExtensionPath ?? "";
@@ -363,7 +266,7 @@ internal static partial class Program
             var chrome = new Button { Text = "Открыть chrome://extensions", AutoSize = true };
             chrome.Click += (_, _) =>
             {
-                if (!OpenExtensionsPage("chrome")) status.Text = "Chrome не найден. Откройте chrome://extensions вручную.";
+                if (!Platform.Current.OpenExtensionsPage("chrome")) status.Text = "Chrome не найден. Откройте chrome://extensions вручную.";
             };
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 16, 0, 0) };
             buttons.Controls.Add(connect);
@@ -391,7 +294,7 @@ internal static partial class Program
             var result = ConnectFolder(product, pathBox.Text);
             status.ForeColor = result.Ok ? Color.DarkGreen : Color.Firebrick;
             status.Text = result.Ok
-                ? $"{product.Name} подключён. Загрузите эту папку в Chrome через «Загрузить распакованное расширение» и откройте расширение один раз."
+                ? $"Расширение {product.Name.RussianInSentence} подключено. Загрузите эту папку в Chrome через «Загрузить распакованное расширение» и откройте расширение один раз."
                 : result.Message ?? "Не удалось подключить папку.";
         }
     }
