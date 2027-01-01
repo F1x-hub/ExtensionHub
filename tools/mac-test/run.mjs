@@ -504,6 +504,8 @@ async function automaticUpdates() {
   await press('auto-binder', { settings: true });
   await until('the hub keeps the choice', async () => await choice() === false);
   await picture('4-automatic-off', true);
+  // Now: the hub's own refused update will open the main window anew and in front.
+  await menu(`${t('mac.file')}/${t('mac.closeWindow')}`);
   const browser = await open(BROWSERS[0]);
   try {
     const state = (text) => browser.evaluate(`document.getElementById('state').textContent.includes(${JSON.stringify(text)})`);
@@ -517,7 +519,6 @@ async function automaticUpdates() {
     await until('the update comes by itself', () => { const now = json(journal); return now.operationId !== before && now.status === 'succeeded'; });
     expect(wholeRelease() === '0.1.1', 'automatic.on-in-the-extension', `${wholeRelease()} without a button`);
   } finally { await browser.close(); }
-  await menu(`${t('mac.file')}/${t('mac.closeWindow')}`);
 }
 
 /** Starts over with extension 0.1.0: only the folder changes, as if the person had put it there. */
