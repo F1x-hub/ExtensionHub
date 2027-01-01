@@ -28,7 +28,9 @@ internal static class RuntimeChecks
             return (folder.EndsWith("/Library/Application Support", StringComparison.Ordinal), folder);
         });
         Check("rt.identity-throws", () => Throws<PlatformNotSupportedException>(() => System.Security.Principal.WindowsIdentity.GetCurrent().Dispose()));
-        Check("rt.registry-throws", () => Throws<PlatformNotSupportedException>(() => Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Software")?.Dispose()));
+        Inform("rt.registry-current-user", () => Microsoft.Win32.Registry.CurrentUser is null ? "Registry.CurrentUser is null: the next call is a NullReferenceException" : "not null");
+        Check("rt.registry-throws", () => Throws<PlatformNotSupportedException>(() =>
+            Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64).Dispose()));
         Check("rt.version-of-executable-is-empty", () =>
         {
             var version = FileVersionInfo.GetVersionInfo(self).ProductVersion;

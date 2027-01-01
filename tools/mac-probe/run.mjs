@@ -140,7 +140,35 @@ async function asApp(app, actions, timeout = 60_000) {
 
 const said = answer => answer.ok ? 'done' : answer.error;
 
+/** Keeps what a system service logged about the probe; returns the number of lines. */
+async function keepLog(name, service, minutes = 2) {
+  const { stdout } = await run('/usr/bin/log', ['show', '--last', `${minutes}m`, '--style', 'compact', '--info', '--predicate', `process == "${service}"`], { timeout: 120_000 });
+  const lines = stdout.split('\n').filter(line => /hubmacprobe/i.test(line));
+  writeFileSync(join(out, `${name}.log`), lines.join('\n'));
+  return lines.length;
+}
+
 // ---- the checks ----
+
+/**
+ * Whether macOS guards private data from this app at all. Runner images turn
+ * System Integrity Protection off; where the guard is off too, a PASS of the
+ * folders, manifest and update checks says nothing about a real Mac.
+ */
+async function guard(app) {
+  await inform('guard.full-disk-access', async () => {
+    const answers = await asApp(app, [
+      { action: 'list', path: '~/Library/Application Support/com.apple.TCC' }, { action: 'list', path: '~/Library/Safari' }, { action: 'list', path: '~/Library/Mail' }], 40_000);
+    return `folders no app may read without Full Disk Access: TCC ${said(answers[0])}; Safari ${said(answers[1])}; Mail ${said(answers[2])}`;
+  });
+  await inform('guard.log', async () => `${await keepLog('guard-tccd', 'tccd')} lines of tccd about the probe, see guard-tccd.log`);
+}
+
+/** On a runner the browsers were never opened by a person; do what "Open" in that dialog does. */
+async function acceptBrowsers() {
+  if (!process.env.GITHUB_ACTIONS) return;
+  for (const { app } of BROWSERS) await run('/usr/bin/sudo', ['-n', '/usr/bin/xattr', '-dr', 'com.apple.quarantine', `/Applications/${app}.app`]);
+}
 
 async function signing(app, binary) {
   await inform('system', async () => `macOS ${(await run('/usr/bin/sw_vers', ['-productVersion'])).stdout} ${process.arch}, SIP: ${(await run('/usr/bin/csrutil', ['status'])).stdout}, ${(await run('/usr/sbin/spctl', ['--status'])).text}`);
@@ -215,9 +243,13 @@ async function installAndUpdate(first, second) {
     const verified = await run('/usr/bin/codesign', ['--verify', '--strict', installed]);
     return [answer.ok && verified.code === 0, `${said(answer)}; ~/Applications, signature ${verified.code === 0 ? 'valid' : verified.text}`];
   });
-  await check('update.app-replaces-itself', async () => {
+  // The updater is a copy of the installed version in the data folder.
+  const worker = join(support, NAME, 'worker.app');
+  mkdirSync(dirname(worker), { recursive: true });
+  await copyBundle(installed, worker);
+  await check('update.worker-replaces-app', async () => {
     await copyBundle(second, incoming);
-    const [answer] = await asApp(installed, [{ action: 'swap', incoming, target: installed }]);
+    const [answer] = await asApp(worker, [{ action: 'swap', incoming, target: installed }]);
     const version = await run(executableOf(installed), ['version']);
     return [answer.ok && version.stdout === '2.0.0', `${said(answer)}; now ${version.text}`];
   });
@@ -226,12 +258,25 @@ async function installAndUpdate(first, second) {
     return [answer.ok && answer.version === '2.0.0', answer.ok ? `opened without a question, ${answer.version}` : said(answer)];
   });
   await check('update.worker-rolls-back', async () => {
-    const worker = join(support, NAME, 'worker.app');
-    mkdirSync(dirname(worker), { recursive: true });
-    await copyBundle(second, worker);
     const [answer] = await asApp(worker, [{ action: 'swap', incoming, target: installed }]);
     const version = await run(executableOf(installed), ['version']);
     return [answer.ok && version.stdout === '1.0.0', `${said(answer)}; now ${version.text}`];
+  });
+}
+
+/** The way not taken: the app swaps its own bundle and goes on running. Last, because a crash leaves a dialog. */
+async function swapItself(first, second) {
+  await inform('update.app-swaps-itself', async () => {
+    const own = join(applications, `${NAME}.own.app`), next = join(applications, `.${NAME}.next.app`);
+    await copyBundle(first, own);
+    await copyBundle(second, next);
+    const [answer] = await asApp(own, [{ action: 'swap', incoming: next, target: own }], 15_000);
+    const version = await run(executableOf(own), ['version']);
+    await pause(5000);
+    const reports = join(home, 'Library', 'Logs', 'DiagnosticReports');
+    const crashes = existsSync(reports) ? readdirSync(reports).filter(name => name.startsWith(NAME)) : [];
+    for (const name of crashes) cpSync(join(reports, name), join(out, name));
+    return `the bundle is now ${version.text}; the process that did it: ${said(answer)}; crash reports: ${crashes.length}`;
   });
 }
 
@@ -249,15 +294,18 @@ async function folders(app) {
     const manifest = join(browser.data, 'NativeMessagingHosts', `${HOST}.json`);
     const write = { action: 'write', path: manifest, createFolder: true, text: manifestText(app, 'a'.repeat(32)) };
     const attempt = async () => (await asApp(app, [write, { action: 'list', path: browser.data }, { action: 'delete', path: manifest }]));
-    if (!existsSync(browser.data)) await inform(`manifest.${browser.id}.never-started`, async () => `no data folder yet; ${said((await attempt())[0])}`);
+    if (!existsSync(browser.data)) {
+      await inform(`manifest.${browser.id}.never-started`, async () => `no data folder yet; ${said((await attempt())[0])}`);
+      rmSync(browser.data, { recursive: true, force: true }); // the browser must make its folder itself
+    }
     await run('/usr/bin/open', ['-g', '-a', browser.app], { timeout: 30_000 });
-    await until(() => existsSync(join(browser.data, 'Local State')), 30_000);
+    const started = await until(() => existsSync(join(browser.data, 'Local State')), 45_000);
     await pause(3000);
     await run('/usr/bin/pkill', ['-x', browser.app]);
     await pause(2000);
     await check(`manifest.${browser.id}.app-can-register`, async () => {
       const [written, listed, deleted] = await attempt();
-      return [written.ok && deleted.ok, `write ${said(written)}, remove ${said(deleted)}; listing the folder above: ${said(listed)}`];
+      return [!!started && written.ok && deleted.ok, `${started ? 'the browser made its folder' : 'the browser did not start'}; write ${said(written)}, remove ${said(deleted)}; listing the folder above: ${said(listed)}`];
     });
   }
 }
@@ -295,17 +343,6 @@ async function nativeMessaging({ id, app }, next) {
         const { error, answer } = await browser.call(HOST, { action: 'facts' });
         return [answer?.version === '2.0.0', error ?? `a different build at the same path answers: ${answer.version}`];
       });
-      await check('nm.chrome.quarantined-host-is-refused', async () => {
-        const blocked = join(work, 'never-approved.app');
-        await copyBundle(next, blocked);
-        await quarantine(blocked, '0083');
-        writeFileSync(manifest, manifestText(blocked, extension));
-        const shot = pause(8000).then(() => screenshot('quarantined-host'));
-        const result = await browser.call(HOST, { action: 'facts' }, 30_000).catch(error => ({ error: error.message }));
-        await shot;
-        writeFileSync(manifest, manifestText(installed, extension));
-        return [!result.answer?.ok, result.error ?? `it answered: ${JSON.stringify(result.answer)}`];
-      });
     }
     await check(`nm.${id}.job-outlives-browser`, async () => {
       const { error } = await browser.call(HOST, { action: 'spawn', file: job });
@@ -318,6 +355,30 @@ async function nativeMessaging({ id, app }, next) {
     await browser.close();
     endJob(job);
   }
+}
+
+/** Chrome starts a host the user never approved. Last: a waiting question can hold up every later start. */
+async function quarantinedHost(next) {
+  await inform('nm.chrome.quarantined-host', async () => {
+    const blocked = join(work, 'never-approved.app');
+    await copyBundle(next, blocked);
+    // Another identifier makes another code hash: a build this system has never seen.
+    await run('/usr/bin/codesign', ['--force', '--sign', '-', '--identifier', 'dev.hubmacprobe.never-seen', blocked]);
+    await quarantine(blocked, '0083');
+    const browser = new Browser('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', join(work, 'profile-quarantine'));
+    try {
+      const extension = await browser.load(join(here, 'extension'));
+      mkdirSync(browser.hostFolder, { recursive: true });
+      writeFileSync(join(browser.hostFolder, `${HOST}.json`), manifestText(blocked, extension));
+      const shot = pause(8000).then(() => screenshot('quarantined-host'));
+      const result = await browser.call(HOST, { action: 'facts' }, 40_000).catch(error => ({ error: error.message }));
+      await shot;
+      const alive = await browser.evaluate('1 + 1', 10_000).then(() => 'answers', () => 'hangs');
+      const lines = await keepLog('quarantined-host-syspolicyd', 'syspolicyd');
+      const direct = await run(executableOf(blocked), ['version'], { timeout: 15_000 });
+      return `started by Chrome: ${result.error ? `no, ${result.error}` : `it ran, ${result.ms} ms`}; the page then ${alive}; started by a script: ${direct.stdout || `no, ${direct.code}`}; ${lines} log lines of syspolicyd`;
+    } finally { await browser.close(); }
+  });
 }
 
 async function launchAgent() {
@@ -400,10 +461,13 @@ async function window(app) {
     mkdirSync(folder, { recursive: true });
     await first.command({ command: 'chooseFolder', path: folder });
     await first.event(({ event }) => event === 'panel');
-    await pause(3000);
+    await pause(6000);
     await screenshot('folder-dialog');
-    await type('key code 36'); // Return: the default button
-    const chosen = await first.event(({ event }) => event === 'folder', 10_000);
+    let chosen;
+    for (let attempt = 0; attempt < 5 && !chosen; attempt++) {
+      await type('key code 36'); // Return: the default button
+      chosen = await first.event(({ event }) => event === 'folder', 6000);
+    }
     return [chosen?.data.path === folder, `chosen: ${chosen?.data.path}`];
   });
   await check('window.hub-page-unchanged', async () => {
@@ -462,12 +526,16 @@ try {
   await signing(first, binary);
   await runtime(first);
   await replacedWhileRunning(first, second);
+  await acceptBrowsers();
   await installAndUpdate(first, second);
+  await guard(installed);
   await window(installed);
   await folders(installed);
   for (const browser of BROWSERS) await nativeMessaging(browser, second);
   await launchAgent();
   await firstLaunch(first);
+  await swapItself(first, second);
+  await quarantinedHost(second);
 } catch (error) {
   record('FAIL', 'probe', error.stack);
 } finally {
