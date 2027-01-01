@@ -2,18 +2,20 @@ name: Release
 
 # A tag vX.Y.Z on main publishes hub X.Y.Z:
 #
-#   build    tests, publish, checks of the published file, the client; writes
-#            hub.json and hub.lock.json. Has no secrets.
+#   build, build-mac   tests, publish, checks of the published file; on Windows
+#            also the client. Have no secrets.
+#   documents   gets the built files, writes hub.json, hub-mac.json and
+#            hub.lock.json. Has no secrets either.
 #   sign     gets the finished files and their hashes, checks them, signs the
-#            two documents. Installs nothing and builds nothing. Runs in the
+#            three documents. Installs nothing and builds nothing. Runs in the
 #            "release" environment, which holds the signing key and is open to
 #            v* tags only (set in the repository settings, see README).
 #   publish  draft release, upload, compare, publish as latest, read the feed
 #            back from the address hubs use.
 #   notify   tells the extension repositories that a hub release exists.
 #
-# The hub's file is never rebuilt after the checks, and every later job compares
-# what it received with the hashes the build job reported.
+# The hub's files are never rebuilt after the checks, and every later job compares
+# what it received with the hashes the job before it reported.
 
 on:
   push:
@@ -28,7 +30,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # The key hub.json and hub.lock.json are signed with: src/Hub/Keys/<id>.pem
+  # The key the three documents are signed with: src/Hub/Keys/<id>.pem
   # is its public half, the "release" environment holds the private one.
   HUB_KEY_ID: hub-1
 
@@ -42,8 +44,7 @@ jobs:
         shell: bash
     outputs:
       version: ${{ steps.version.outputs.version }}
-      feed-sha256: ${{ steps.documents.outputs.feed }}
-      lock-sha256: ${{ steps.documents.outputs.lock }}
+      files: ${{ steps.files.outputs.files }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,60 +66,139 @@ jobs:
             echo "::error::$GITHUB_REF_NAME is not on main: releases are made from main only."
             exit 1
           fi
-          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          version=${GITHUB_REF_NAME#v}
+          if [ ! -s "docs/releases/$version.md" ]; then
+            echo "::error::docs/releases/$version.md is missing: a release says what is new."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Release build
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: node tools/release/build.mjs --out "$RUNNER_TEMP/hub-release" --expect-version "$VERSION" --install
 
-      # hub.json lists every hub file ever published, so the list is carried
-      # over from the newest published feed. A failed request stops the job:
-      # a release must never silently start the list anew.
-      - name: The feed published before
-        id: previous
+      - name: Hashes of what was built
+        id: files
+        run: |
+          cd "$RUNNER_TEMP/hub-release"
+          { echo "files<<END"; sha256sum *; echo END; } | tee -a "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hub-built-windows
+          path: ${{ runner.temp }}/hub-release/
+          if-no-files-found: error
+          retention-days: 7
+
+  build-mac:
+    name: Build for macOS
+    runs-on: macos-26
+    timeout-minutes: 45
+    outputs:
+      files: ${{ steps.files.outputs.files }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Release build
+        run: node tools/release/build-mac.mjs --out "$RUNNER_TEMP/hub-release" --expect-version "${GITHUB_REF_NAME#v}"
+
+      - name: Hashes of what was built
+        id: files
+        run: |
+          cd "$RUNNER_TEMP/hub-release"
+          { echo "files<<END"; shasum -a 256 *; echo END; } | tee -a "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hub-built-mac
+          path: ${{ runner.temp }}/hub-release/
+          if-no-files-found: error
+          retention-days: 7
+
+  documents:
+    name: Feeds and lock
+    needs: [build, build-mac]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      documents: ${{ steps.documents.outputs.documents }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: hub-built-*
+          merge-multiple: true
+          path: release
+
+      - name: The files are the ones that were built
+        env:
+          WINDOWS: ${{ needs.build.outputs.files }}
+          MAC: ${{ needs.build-mac.outputs.files }}
+        run: cd release && printf '%s\n%s\n' "$WINDOWS" "$MAC" | sha256sum --check --strict
+
+      # A feed lists every hub file ever published for its system, so the list is
+      # carried over from the newest release that has it. A failed request stops
+      # the job: a release must never silently start a list anew.
+      - name: The feeds published before
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          count=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select(.draft | not)] | length')
-          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq '[.[] | select((.draft | not) and (.prerelease | not) and any(.assets[]; .name == "hub.json"))] | sort_by(.published_at) | last | .tag_name // ""')
-          if [ -n "$tag" ]; then
-            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern hub.json --pattern hub.json.sig --dir "$RUNNER_TEMP/hub-previous"
-            echo "path=$RUNNER_TEMP/hub-previous/hub.json" >> "$GITHUB_OUTPUT"
-            echo "The list of published files continues from $tag."
-          elif [ "$count" = "0" ]; then
-            echo "::notice::No release yet: this is the first hub.json."
-          else
-            echo "::error::$count release(s) exist and none carries hub.json: the list of published files cannot be continued."
-            exit 1
-          fi
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select((.draft | not) and (.prerelease | not))]' > releases.json
+          mkdir previous
+          for feed in hub.json hub-mac.json; do
+            tag=$(jq -r --arg feed "$feed" '[.[] | select(any(.assets[]; .name == $feed))] | sort_by(.published_at) | last | .tag_name // ""' releases.json)
+            if [ -n "$tag" ]; then
+              gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$feed" --pattern "$feed.sig" --dir previous
+              echo "$feed continues the list of $tag."
+            elif [ "$feed" = hub-mac.json ] && [ "$(jq '[.[] | select(any(.assets[]; .name == "ExtensionHub-mac-arm64.zip"))] | length' releases.json)" = 0 ]; then
+              echo "::notice::No release for macOS yet: this is the first $feed."
+            else
+              echo "::error::No release carries $feed: the list of published files cannot be continued."
+              exit 1
+            fi
+          done
 
-      - name: hub.json and hub.lock.json
+      - name: hub.json, hub-mac.json and hub.lock.json
         id: documents
         env:
-          VERSION: ${{ steps.version.outputs.version }}
-          PREVIOUS: ${{ steps.previous.outputs.path }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
-          arguments=(--dir "$RUNNER_TEMP/hub-release" --version "$VERSION" --key-id "$HUB_KEY_ID" --keys src/Hub/Keys)
-          if [ -n "$PREVIOUS" ]; then arguments+=(--previous "$PREVIOUS"); fi
+          arguments=(--dir release --version "$VERSION" --key-id "$HUB_KEY_ID" --keys src/Hub/Keys --previous previous/hub.json)
+          if [ -f previous/hub-mac.json ]; then arguments+=(--previous-mac previous/hub-mac.json); fi
           node tools/release/make-feed.mjs "${arguments[@]}"
-          # From stdin: given a Windows path, sha256sum escapes the backslashes of
-          # the name and starts the line with one more, which is not a hash.
-          echo "feed=$(sha256sum < "$RUNNER_TEMP/hub-release/hub.json" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
-          echo "lock=$(sha256sum < "$RUNNER_TEMP/hub-release/hub.lock.json" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
-          cat "$RUNNER_TEMP/hub-release/hub.lock.json"
+          cd release
+          { echo "documents<<END"; sha256sum hub.json hub-mac.json hub.lock.json; echo END; } >> "$GITHUB_OUTPUT"
+          cat hub.lock.json hub-mac.json
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hub-release-unsigned
-          path: ${{ runner.temp }}/hub-release/
+          path: release/
           if-no-files-found: error
           retention-days: 7
 
   sign:
     name: Sign
-    needs: build
+    needs: [build, documents]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: release
@@ -136,16 +216,14 @@ jobs:
           name: hub-release-unsigned
           path: release
 
-      - name: The files are the ones the build job made
+      # The documents hold the hashes of all other files; sign.mjs compares them.
+      - name: The documents are the ones that were written
         env:
-          FEED_SHA256: ${{ needs.build.outputs.feed-sha256 }}
-          LOCK_SHA256: ${{ needs.build.outputs.lock-sha256 }}
-        run: |
-          echo "$FEED_SHA256  release/hub.json" | sha256sum --check --strict
-          echo "$LOCK_SHA256  release/hub.lock.json" | sha256sum --check --strict
+          DOCUMENTS: ${{ needs.documents.outputs.documents }}
+        run: cd release && echo "$DOCUMENTS" | sha256sum --check --strict
 
-      # sign.mjs checks the folder against hub.lock.json before it signs and
-      # verifies both signatures with the public key built into the hub.
+      # sign.mjs checks the folder against the documents before it signs and
+      # verifies the signatures with the public key built into the hub.
       - name: Sign
         env:
           VERSION: ${{ needs.build.outputs.version }}
@@ -167,7 +245,7 @@ jobs:
 
   publish:
     name: Publish
-    needs: [build, sign]
+    needs: [build, documents, sign]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -181,6 +259,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             tools/release
+            docs/releases
             src/Hub/Keys
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -190,11 +269,9 @@ jobs:
 
       - name: The signed release verifies
         env:
-          FEED_SHA256: ${{ needs.build.outputs.feed-sha256 }}
-          LOCK_SHA256: ${{ needs.build.outputs.lock-sha256 }}
+          DOCUMENTS: ${{ needs.documents.outputs.documents }}
         run: |
-          echo "$FEED_SHA256  release/hub.json" | sha256sum --check --strict
-          echo "$LOCK_SHA256  release/hub.lock.json" | sha256sum --check --strict
+          (cd release && echo "$DOCUMENTS" | sha256sum --check --strict)
           node tools/release/verify-release.mjs --dir release --version "$VERSION" --keys src/Hub/Keys
 
       # A published release is never replaced. A draft left by a failed run of
@@ -207,7 +284,7 @@ jobs:
             exit 1
           fi
           if [ "$state" = "draft" ]; then gh release delete "v$VERSION" --repo "$GITHUB_REPOSITORY" --yes; fi
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "Extension Hub $VERSION" --generate-notes release/*
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "Extension Hub $VERSION" --notes-file "docs/releases/$VERSION.md" release/*
 
       - name: The uploaded files are the signed ones
         run: |
@@ -219,18 +296,22 @@ jobs:
         run: gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --latest
 
       # Hubs and extensions read releases/latest/download/: the release counts
-      # as made only when that address gives this feed.
+      # as made only when that address gives these feeds.
       - name: The latest release is this one
         run: |
           for attempt in 1 2 3 4 5 6; do
-            if curl --fail --silent --show-error --location --output latest-hub.json "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/hub.json" \
-              && cmp --silent latest-hub.json release/hub.json; then
-              echo "releases/latest/download/hub.json is the feed of $VERSION."
+            same=0
+            for feed in hub.json hub-mac.json; do
+              if curl --fail --silent --show-error --location --output "latest-$feed" "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/$feed" \
+                && cmp --silent "latest-$feed" "release/$feed"; then same=$((same + 1)); fi
+            done
+            if [ "$same" = 2 ]; then
+              echo "releases/latest/download/ gives the feeds of $VERSION."
               exit 0
             fi
             sleep 10
           done
-          echo "::error::releases/latest/download/hub.json is not the feed of $VERSION."
+          echo "::error::releases/latest/download/ does not give the feeds of $VERSION."
           exit 1
 
   notify:
@@ -253,7 +334,7 @@ jobs:
             exit 0
           fi
           failed=0
-          for repository in F1x-hub/Binder F1x-hub/MovieListExtension; do
+          for repository in F1x-hub/Binder F1x-hub/Screening; do
             if gh api "repos/$repository/dispatches" --method POST -f event_type=extension-hub-release -f "client_payload[version]=$VERSION" > /dev/null; then
               echo "Told $repository."
             else

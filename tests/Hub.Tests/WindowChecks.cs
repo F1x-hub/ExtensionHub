@@ -135,6 +135,58 @@ internal static partial class HubTests
         Same(false, Flag(Window("environment"), "needsInstall"), "an installed hub");
     }
 
+    private static void AutoUpdateChoices()
+    {
+        using var world = new TestWorld();
+        var binder = Products.Binder;
+        var movieList = Products.MovieList;
+        string Switches() => JsonSerializer.Serialize(Window("status").GetProperty("autoUpdates"));
+        string Kept(Product product, string action = "status") => JsonSerializer.Serialize(TestWorld.V2(product, action).GetProperty("autoUpdates"));
+
+        Check(!TestWorld.V2(binder, "status").TryGetProperty("autoUpdates", out _), "nothing about a product that is not connected");
+        Connect(world, binder, "0.2.0");
+        Connect(world, movieList, "1.8.0");
+        // A client before 2.2 says nothing: its extension has no switch, and the window cannot turn what would not obey.
+        Same("{}", Kept(binder), "nobody has chosen");
+        Same("{}", Switches(), "no switch for a client that did not say it obeys");
+        Same("ACTION_UNSUPPORTED", Text(Window("setAutoUpdate", new { id = "binder", value = false }), "errorCode"), "nor an action");
+        TestWorld.V2(binder, "status", ("obeysAutoUpdates", "0.1.9"));
+        TestWorld.V2(binder, "status", ("obeysAutoUpdates", "nonsense"));
+        Same("{}", Switches(), "an extension loaded from another folder speaks for itself only");
+
+        TestWorld.V2(binder, "status", ("obeysAutoUpdates", "0.2.0"));
+        Same("{\"binder\":true}", Switches(), "on until somebody chooses");
+        Same(true, Flag(Window("setAutoUpdate", new { id = "binder", value = false }), "success"), "turned off in the window");
+        Same("{\"extension\":false}", Kept(binder), "the client hears it");
+        Same("{\"extension\":false}", Kept(binder, "hello"), "with hello");
+        Same("{\"extension\":false}", Kept(binder, "check"), "with check");
+        Same("{}", Kept(movieList), "the other extension has its own");
+
+        // Turned on in the extension.
+        Same(true, Flag(TestWorld.V2(binder, "auto_update", ("target", "extension"), ("value", true)), "ok"), "the switch of the extension");
+        Same("{\"binder\":true}", Switches(), "the window shows it");
+        Same("REQUEST_INVALID", Text(TestWorld.V2(binder, "auto_update", ("target", "player"), ("value", true)), "errorCode"), "an unknown component");
+        Same("REQUEST_INVALID", Text(Window("setAutoUpdate", new { id = "binder" }), "errorCode"), "a choice without a value");
+        Same("REQUEST_INVALID", Text(Window("setAutoUpdate", new { id = "hub", value = false }), "errorCode"), "the hub has no switch");
+
+        // The player obeys through the client of its extension.
+        TestWorld.V2(movieList, "check", ("obeysAutoUpdates", "1.8.0"));
+        if (movieList.HasComponents)
+        {
+            Window("setAutoUpdate", new { id = "player", value = false });
+            Same("{\"mediaPlayerSuite\":false}", Kept(movieList), "the player alone");
+            Same("{\"binder\":true,\"movielist\":true,\"player\":false}", Switches(), "three switches");
+        }
+        else Same("{\"binder\":true,\"movielist\":true}", Switches(), "no player, no switch for it");
+
+        // Back to a version whose client did not know of it; the choice waits for the next one.
+        Window("setAutoUpdate", new { id = "binder", value = false });
+        TestWorld.WriteExtension(world.Folder(binder), world.ManifestKeyOf(binder), "0.1.0");
+        Check(!Switches().Contains("binder"), "no switch after going back to an old client");
+        TestWorld.WriteExtension(world.Folder(binder), world.ManifestKeyOf(binder), "0.3.0");
+        Check(Switches().Contains("\"binder\":false"), "and again after an update");
+    }
+
     private static void WindowTexts()
     {
         using var world = new TestWorld();

@@ -13,6 +13,8 @@ export interface Settings {
   autoUpdate: boolean;
   /** Components the user does not want updated on their own: false. Missing means true. */
   componentAutoUpdate: Record<string, boolean>;
+  /** Choices made here that the hub has not heard of yet: "extension" or a component id. */
+  unsent: string[];
 }
 
 export interface FailureCount {
@@ -144,11 +146,13 @@ export async function loadMemory(platform: HubPlatform, productId: string, clien
   state.hub = { ...fresh.hub, ...(isObject(state.hub) ? state.hub : {}) };
   if (!Array.isArray(state.waitingFor)) state.waitingFor = [];
 
-  const settings: Settings = { autoUpdate: true, componentAutoUpdate: {} };
+  const settings: Settings = { autoUpdate: true, componentAutoUpdate: {}, unsent: [] };
   const storedSettings = stored[SETTINGS_KEY];
   if (isObject(storedSettings) && typeof storedSettings.autoUpdate === 'boolean') settings.autoUpdate = storedSettings.autoUpdate;
   if (isObject(storedSettings))
     settings.componentAutoUpdate = componentMap(storedSettings.componentAutoUpdate, (entry): entry is boolean => typeof entry === 'boolean');
+  if (isObject(storedSettings) && Array.isArray(storedSettings.unsent))
+    settings.unsent = storedSettings.unsent.filter((entry): entry is string => typeof entry === 'string');
   state.autoUpdate = settings.autoUpdate;
   // Pages see the last description until the hub answers; a malformed one is dropped.
   state.components = componentMap(state.components, isObject) as unknown as HubState['components'];

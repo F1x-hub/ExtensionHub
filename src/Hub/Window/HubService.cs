@@ -95,6 +95,7 @@ internal static partial class Program
                 }
             },
             products,
+            autoUpdates = AutoUpdateSwitches(),
             // Missing where no extension of this hub has a player.
             player = Products.All.Any(product => product.HasComponents) ? PlayerStatus(catalog) : null
         };

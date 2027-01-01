@@ -4,8 +4,9 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 
 // Protocol v2, for the shared client. The hub downloads and verifies feeds
-// itself, and every action that changes something needs fresh proof that the
-// caller's browser loads the very folder the hub manages.
+// itself, and every action that touches the extension's folder or a component
+// needs fresh proof that the caller's browser loads the very folder the hub
+// manages.
 internal static partial class Program
 {
     private static readonly TimeSpan ProofInterval = TimeSpan.FromSeconds(10);
@@ -50,14 +51,15 @@ internal static partial class Program
                 return V2Error(product, requestId, "PRODUCT_MISMATCH", "The request names another product than the caller's origin.");
             return V2String(request, "action") switch
             {
-                "hello" => V2Hello(product, requestId, placeProof: true),
-                "status" => V2Hello(product, requestId, placeProof: false),
+                "hello" => V2Hello(product, requestId, request, placeProof: true),
+                "status" => V2Hello(product, requestId, request, placeProof: false),
                 "check" => V2Check(product, requestId, request),
                 "bind" => V2Bind(product, requestId, request),
                 "apply" => V2Apply(product, requestId, request),
                 "confirm" => V2Confirm(product, requestId, request),
                 "abandon" => V2Abandon(product, requestId, request),
                 "hub_update" => V2HubUpdate(product, requestId, request),
+                "auto_update" => V2AutoUpdate(product, requestId, request),
                 "component_apply" => V2ComponentApply(product, requestId, request),
                 "component_dismiss" => V2ComponentDismiss(product, requestId, request),
                 _ => V2Error(product, requestId, "ACTION_UNSUPPORTED", "Unsupported hub action.")
@@ -107,7 +109,7 @@ internal static partial class Program
 
     // hello and status: what the hub knows about the product. hello also places
     // a folder proof for the next bind, apply or abandon.
-    private static Dictionary<string, object?> V2Hello(Product product, string? requestId, bool placeProof)
+    private static Dictionary<string, object?> V2Hello(Product product, string? requestId, JsonElement request, bool placeProof)
     {
         var config = LoadConfig(product);
         if (config is null)
@@ -116,6 +118,7 @@ internal static partial class Program
                 ("foreignState", HasForeignConfig(product) || HasQuarantine(product) ? true : null),
                 ("hubUpdate", V2HubUpdateView()));
         }
+        NoteClient(product, config, request);
         MaintainProduct(product, config);
         MaintainSelfUpdate();
         // MovieList's component journal lives in its state; a worker that died
@@ -137,6 +140,7 @@ internal static partial class Program
             ("proofFile", proofFile),
             ("operation", V2OperationView(product, config, state)),
             ("hubUpdate", V2HubUpdateView()),
+            ("autoUpdates", ReadAutoUpdates(product)),
             // Only the cached catalog: hello and status never wait for the network.
             ("components", V2Components(product, ReadCachedComponentFeed())));
     }
@@ -150,6 +154,7 @@ internal static partial class Program
     {
         var force = request.TryGetProperty("force", out var forceElement) && forceElement.ValueKind == JsonValueKind.True;
         var config = LoadConfig(product);
+        if (config is not null) NoteClient(product, config, request);
         // The catalog is asked at the same time as the product feed: the client
         // waits 20 seconds for the whole answer.
         var components = product.HasComponents && config is not null
@@ -183,7 +188,22 @@ internal static partial class Program
                 updateAvailable = hubLatest is not null && ComponentCatalogValidator.CompareVersions(hubLatest, InstalledHubVersion()) > 0,
                 feedError = hubFeed.Error
             }),
+            ("autoUpdates", config is null ? null : ReadAutoUpdates(product)),
             ("components", components is null ? null : V2Components(product, components.GetAwaiter().GetResult())));
+    }
+
+    // The switch of the extension: whether it, or its component, updates on its
+    // own. It changes no file of the extension, and the window of the hub shows
+    // it, so no proof is asked.
+    private static Dictionary<string, object?> V2AutoUpdate(Product product, string? requestId, JsonElement request)
+    {
+        var target = V2String(request, "target");
+        if (!IsAutoUpdateTarget(product, target) || !request.TryGetProperty("value", out var value)
+            || value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            return V2Error(product, requestId, "REQUEST_INVALID", "The choice names no component of this product.");
+        if (LoadConfig(product) is null) return V2Error(product, requestId, "NOT_CONNECTED", "The product is not connected in Extension Hub.");
+        SetAutoUpdate(product, target!, value.GetBoolean());
+        return V2Response(product, requestId, true, ("autoUpdates", ReadAutoUpdates(product)));
     }
 
     // Starts a media player update (or, with install, the interactive full

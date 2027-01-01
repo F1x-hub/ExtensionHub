@@ -1,4 +1,4 @@
-// Signs hub.json and hub.lock.json of a release folder and proves the result:
+// Signs hub.json, hub-mac.json and hub.lock.json of a release folder and proves the result:
 // the folder is checked before signing, and the signatures are verified with
 // the public key that is built into the hub (src/Hub/Keys/<key id>.pem). A
 // private key that does not match that public key signs nothing.
@@ -11,7 +11,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DEFAULTS, FEED, LOCK, need, readArguments, readKeys, releaseProblems, signText, verifyText } from './lib.mjs';
+import { DEFAULTS, FEED, SIGNED, need, readArguments, readKeys, releaseProblems, signText, verifyText } from './lib.mjs';
 
 export function signRelease({ folder, version, keysFolder, privateKeyPem, hubId = DEFAULTS.hubId, repository = DEFAULTS.repository }) {
   const before = releaseProblems(folder, { version, keysFolder, hubId, repository, signed: false });
@@ -21,14 +21,14 @@ export function signRelease({ folder, version, keysFolder, privateKeyPem, hubId 
   if (!publicKey) throw new Error(`No public key ${keyId} in ${keysFolder}: a hub could not verify this release.`);
 
   const signatures = [];
-  for (const name of [FEED, LOCK]) {
+  for (const name of SIGNED) {
     const text = readFileSync(join(folder, name), 'utf8');
     const signature = signText(privateKeyPem, text);
     if (!verifyText(publicKey.pem, text, signature))
       throw new Error(`The private key does not match the public key ${keyId} built into the hub.`);
     signatures.push([name, signature]);
   }
-  // Written only when both verified: a folder is either unsigned or whole.
+  // Written only when all verified: a folder is either unsigned or whole.
   for (const [name, signature] of signatures) writeFileSync(join(folder, `${name}.sig`), `${signature}\n`);
 
   const after = releaseProblems(folder, { version, keysFolder, hubId, repository, signed: true });
@@ -45,5 +45,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     hubId: typeof options['hub-id'] === 'string' ? options['hub-id'] : DEFAULTS.hubId,
     repository: typeof options.repository === 'string' ? options.repository : DEFAULTS.repository,
   });
-  console.log(`Signed hub.json and hub.lock.json with ${keyId}; the signatures verify with the key built into the hub.`);
+  console.log(`Signed ${SIGNED.join(', ')} with ${keyId}; the signatures verify with the key built into the hub.`);
 }

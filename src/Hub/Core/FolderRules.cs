@@ -1,7 +1,7 @@
 using System.Text.Json;
 
 // Two paths name one folder when the volume serial and the file id are equal.
-// Strings do not decide it: IRAKL~1, subst drives and different spellings of
+// Strings do not decide it: PROGRA~1, subst drives and different spellings of
 // one path all compare unequal as text.
 internal sealed record FolderIdentity(ulong Volume, ulong IdLow, ulong IdHigh, string FinalPath)
 {

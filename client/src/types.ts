@@ -73,7 +73,7 @@ export interface HubComponent {
   catalogError: string | null;
   /** When the hub last read the catalog, milliseconds since the epoch. */
   checkedAt: number | null;
-  /** The client installs newer versions on its own. A setting of this browser. */
+  /** The client installs newer versions on its own. The hub keeps this choice; a hub before 2.2 leaves it to this browser. */
   autoUpdate: boolean;
   /** Why the automatic update waits. Empty when nothing waits. */
   waitingFor: BusyReason[];
@@ -119,6 +119,7 @@ export interface HubState {
   runningVersion: string;
   /** False in builds that only read the hub state (development and local builds). */
   enabled: boolean;
+  /** The client installs newer releases on its own. Kept by the hub like `HubComponent.autoUpdate`. */
   autoUpdate: boolean;
   hub: HubInfo;
   /** The hub has a folder for this extension. */
@@ -184,6 +185,7 @@ export type HubCommand =
   /** Reloads onto the files already on disk. `force` skips the busy reasons. */
   | { command: 'reload'; force?: boolean }
   | { command: 'updateHub' }
+  /** Kept by the hub for every browser; sent later when the hub cannot be asked now. */
   | { command: 'setAutoUpdate'; value: boolean }
   /** Tries again to prove to the hub which folder the browser loads. */
   | { command: 'bind' }

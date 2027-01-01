@@ -1,0 +1,99 @@
+name: macOS
+
+# The Mac half of CI, for every push to main and every pull request: the Mac file
+# of a release with its checks, the hub's tests, and the whole way of the test app
+# from the install to the removal in real browsers. Publishes nothing, needs no
+# secrets and only reads the repository; the test keys are made on the runner and
+# end with it. The branch mac-probe is for trying this without touching main.
+#
+# These runners do not guard private data: a green run says that the code is
+# right, not that an ordinary Mac allows it (docs/macos.md, section 10).
+
+on:
+  push:
+    branches: [main, mac-probe]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hub:
+    name: ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: macOS 27, runner: xcode-27 }
+          - { system: macOS 26, runner: macos-26 }
+          - { system: macOS 15, runner: macos-15 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # Hub tests of the release channel, then the file of a release and its checks.
+      - name: The Mac file of a release
+        run: node tools/release/build-mac.mjs --out "$RUNNER_TEMP/release"
+
+      # Only opened, as a download the person has allowed: installing it would
+      # need a click, and the test app below does all of that.
+      - name: It opens
+        run: |
+          mkdir -p "$RUNNER_TEMP/results"
+          ditto -x -k "$RUNNER_TEMP/release/ExtensionHub-mac-arm64.zip" "$RUNNER_TEMP/opened"
+          open -n "$RUNNER_TEMP/opened/Extension Hub.app"
+          sleep 8
+          screencapture -x "$RUNNER_TEMP/results/release-app.png" || true
+          pkill -f "Extension Hub.app/Contents/MacOS/ExtensionHub"
+
+      - name: Hub tests, test channel
+        if: success() || failure()
+        run: |
+          node tools/test-channel/setup.mjs
+          dotnet run --project tests/Hub.Tests/Hub.Tests.csproj -c Release -p:HubChannel=test
+
+      - name: The test app and its two releases
+        id: kit
+        if: success() || failure()
+        run: |
+          npm ci --prefix client --ignore-scripts --no-audit --no-fund
+          npm run build --prefix client
+          node tools/mac-test/kit.mjs --out "$RUNNER_TEMP/kit"
+
+      - name: From install to removal
+        if: (success() || failure()) && steps.kit.outcome == 'success'
+        run: node tools/mac-test/run.mjs --kit "$RUNNER_TEMP/kit" --out "$RUNNER_TEMP/results"
+
+      - name: Results and pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-${{ matrix.runner }}
+          path: ${{ runner.temp }}/results
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # For a friend with a Mac; only a kit that went through the whole run.
+      - name: The kit
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kit-${{ matrix.runner }}
+          path: |
+            ${{ runner.temp }}/kit/*.zip
+            ${{ runner.temp }}/kit/steps.ru.txt
+          retention-days: 30

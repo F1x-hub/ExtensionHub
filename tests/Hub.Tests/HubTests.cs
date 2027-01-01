@@ -63,6 +63,7 @@ internal static partial class HubTests
             ("MovieList: the media player through v2", PlayerThroughV2),
             ("settings of the window", WindowSettings),
             ("refusals: codes, values and texts", RefusalTexts),
+            ("automatic updates: one choice for the window and the browsers", AutoUpdateChoices),
             ("window status: browsers and the age of the answer", WindowStatus),
             ("texts of the window and of the host", WindowTexts),
             ("the start of the page, the report, the logs", WindowStart),

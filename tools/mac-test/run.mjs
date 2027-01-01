@@ -21,6 +21,7 @@ import { join, resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { Browser } from '../mac-probe/browser.mjs';
 import { need, readArguments } from '../release/lib.mjs';
+import { MAC_TEST_APP } from '../release/mac-app.mjs';
 import { products, repo, sha256 } from '../test-channel/lib.mjs';
 
 if (process.platform !== 'darwin' || !process.env.GITHUB_ACTIONS) throw new Error('This is for a macOS runner of GitHub only.');
@@ -28,7 +29,7 @@ const options = readArguments(process.argv.slice(2), ['kit', 'out']);
 const kit = resolve(need(options, 'kit')), out = resolve(need(options, 'out'));
 mkdirSync(out, { recursive: true });
 
-const APP = 'Extension Hub (Test).app';
+const APP = `${MAC_TEST_APP.name}.app`;
 const HOST = 'com.binder.updater.test';
 const ID = products.binder.extensionId;
 const home = homedir();
@@ -48,6 +49,7 @@ const work = realpathSync(mkdtempSync(join(tmpdir(), 'hub-mac-test-')));
 const results = [];
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 const json = (file) => JSON.parse(readFileSync(file, 'utf8'));
+const { version: HUB, next: NEXT } = json(join(kit, 'parts', 'versions.json'));
 
 function run(file, args, timeout = 60_000) {
   return new Promise((done) => execFile(file, args, { timeout, killSignal: 'SIGKILL', maxBuffer: 1 << 26 }, (error, stdout, stderr) =>
@@ -213,7 +215,7 @@ async function install() {
   const marks = await marksIn(installed);
   expect(await sealOf(installed) === 'valid' && marks === 0, 'install.app-in-home-applications', `seal ${await sealOf(installed)}, ${marks} quarantine marks`);
   const answer = await status(true);
-  expect(answer.hub.version === '2.1.1' && answer.hub.updateAvailable === false, 'install.window-of-2.1.1', answer.hub);
+  expect(answer.hub.version === HUB && answer.hub.updateAvailable === false, 'install.window-of-this-hub', answer.hub);
 }
 
 async function connect() {
@@ -300,7 +302,7 @@ async function clientSays(browser) {
 async function callDirectly() {
   const started = Date.now();
   const answer = await native('hello');
-  expect(answer.ok && answer.connected && answer.hubVersion === '2.1.1', 'call.without-a-browser', `hub ${answer.hubVersion}, ${Date.now() - started} ms`);
+  expect(answer.ok && answer.connected && answer.hubVersion === HUB, 'call.without-a-browser', `hub ${answer.hubVersion}, ${Date.now() - started} ms`);
 }
 
 async function confirmFirstInstall() {
@@ -456,35 +458,66 @@ async function updateByExtension() {
   await menu('Проверка/Показать второй выпуск');
   const answer = await until('release 2 is seen', async () => {
     const now = await status();
-    return now.hub.latestVersion === '2.1.2' && binderOf(now).latestVersion === '0.1.1' && now;
+    return now.hub.latestVersion === NEXT && binderOf(now).latestVersion === '0.1.1' && now;
   });
   expect(answer.hub.updateAvailable && binderOf(answer).updateAvailable, 'update.offered', `hub ${answer.hub.latestVersion}, extension ${binderOf(answer).latestVersion}`);
   await picture('4-updates-offered');
+  await automaticUpdates();
+  // The client reloads the extension from the new folder and confirms by itself. Clients up to 2.1.1 missed the new
+  // folder in 3 of 8 updates here, so one update proves nothing: every one of these has to end without help.
+  const took = [];
+  for (let round = 1; round <= 6; round++) {
+    putBack();
+    const before = json(journal).operationId;
+    const browser = await open(BROWSERS[0]);
+    try {
+      await browser.evaluate(`document.getElementById('check').click()`);
+      await until('the client sees 0.1.1', () => browser.evaluate(`document.getElementById('state').textContent.includes('0.1.1')`));
+      await browser.evaluate(`document.getElementById('update').click()`);
+      let replaced;
+      await until(`update ${round}: the new version confirms itself`, () => {
+        const now = json(journal);
+        if (now.operationId === before) return false;
+        if (now.status === 'awaiting_confirmation') replaced ??= Date.now();
+        return now.status === 'succeeded';
+      }, 30_000);
+      took.push(Date.now() - (replaced ?? Date.now()));
+      if (wholeRelease() !== '0.1.1') throw new Error(`update ${round} left ${wholeRelease()}`);
+    } catch (error) {
+      await diagnose('update');
+      writeFileSync(join(out, 'hang-update-client.json'), await clientSays(browser));
+      throw error;
+    } finally { await browser.close(); }
+  }
+  expect(took.length === 6, 'update.by-the-extension', `6 of 6 confirmed without help, ${took.map((ms) => `${(ms / 1000).toFixed(1)} s`).join(', ')} after the folder was replaced`);
+  const { hub } = await status();
+  expect(hub.version === HUB && hub.operation?.errorCode === 'HUB_REPLACE_DENIED', 'update.hub-refused-meanwhile', `${hub.version}, ${hub.operation?.status} ${hub.operation?.errorCode}`);
+}
+
+/** Off in the window: nothing is installed by itself. On in the extension: the window knows, and the update comes. */
+async function automaticUpdates() {
+  const choice = async () => (await status()).autoUpdates.binder;
+  const before = json(journal).operationId;
+  await until('the extension has said that it obeys the switch', async () => await choice() === true);
+  await menu(`Extension Hub/${t('action.settings')}`);
+  await press('tab-updates', { settings: true });
+  await press('auto-binder', { settings: true });
+  await until('the hub keeps the choice', async () => await choice() === false);
+  await picture('4-automatic-off', true);
   const browser = await open(BROWSERS[0]);
   try {
+    const state = (text) => browser.evaluate(`document.getElementById('state').textContent.includes(${JSON.stringify(text)})`);
     await browser.evaluate(`document.getElementById('check').click()`);
-    await until('the client sees 0.1.1', () => browser.evaluate(`document.getElementById('state').textContent.includes('0.1.1')`));
-    await browser.evaluate(`document.getElementById('update').click()`);
-    // The client reloads the extension from the new folder and confirms by itself. It reads the version in the folder
-    // before it asks the hub: when the folder is replaced between the two, it waits for its next check, up to 6 hours.
-    let waiting, missed = false;
-    const operation = await until('the new version confirms itself', async () => {
-      const { operation } = binderOf(await status());
-      if (operation?.status === 'awaiting_confirmation') waiting ??= Date.now();
-      if (!missed && waiting && Date.now() - waiting > 20_000) {
-        missed = true;
-        await browser.evaluate(`document.getElementById('check').click()`);
-      }
-      return operation?.version === '0.1.1' && operation.status === 'succeeded' && operation;
-    }, 90_000);
-    expect(wholeRelease() === '0.1.1', 'update.by-the-extension', `${operation.status}: ${wholeRelease()}${missed ? ', after one more check: the client had missed the new folder' : ''}`);
-    const { hub } = await status();
-    expect(hub.version === '2.1.1' && hub.operation?.errorCode === 'HUB_REPLACE_DENIED', 'update.hub-refused-meanwhile', `${hub.version}, ${hub.operation?.status} ${hub.operation?.errorCode}`);
-  } catch (error) {
-    await diagnose('update');
-    writeFileSync(join(out, 'hang-update-client.json'), await clientSays(browser));
-    throw error;
+    await until('the client sees 0.1.1', () => state('0.1.1'));
+    const told = await until('the client takes the choice', () => state('"autoUpdate": false'));
+    await pause(8000);
+    expect(told && json(journal).operationId === before && wholeRelease() === '0.1.0', 'automatic.off-in-the-window', `0.1.1 is offered, the folder holds ${wholeRelease()}`);
+    await browser.evaluate(`document.getElementById('auto').click()`);
+    await until('the window knows', async () => await choice() === true);
+    await until('the update comes by itself', () => { const now = json(journal); return now.operationId !== before && now.status === 'succeeded'; });
+    expect(wholeRelease() === '0.1.1', 'automatic.on-in-the-extension', `${wholeRelease()} without a button`);
   } finally { await browser.close(); }
+  await menu(`${t('mac.file')}/${t('mac.closeWindow')}`);
 }
 
 /** Starts over with extension 0.1.0: only the folder changes, as if the person had put it there. */
@@ -557,11 +590,11 @@ async function selfUpdateRefused() {
   await until('the window is open again', async () => { const now = await windows(); return now.length === 1 && now[0].pid !== before.pid; }, 120_000);
   const { hub } = await status();
   expect(json(join(hubRoot, 'selfupdate', 'operation.json')).operationId !== earlier, 'self-update.the-button-tries-again', hub.operation.errorCode);
-  expect(hub.version === '2.1.1' && await sealOf(installed) === 'valid', 'self-update.refused-keeps-2.1.1', `${hub.operation.status} ${hub.operation.errorCode}, seal ${await sealOf(installed)}`);
+  expect(hub.version === HUB && await sealOf(installed) === 'valid', 'self-update.refused-keeps-the-old', `${hub.operation.status} ${hub.operation.errorCode}, seal ${await sealOf(installed)}`);
   const kept = join(hubRoot, 'selfupdate', json(join(hubRoot, 'selfupdate', 'operation.json')).operationId, APP);
   expect(await sealOf(kept) === 'valid', 'self-update.refused-keeps-the-new-app', `for "Show in Finder": seal ${await sealOf(kept)}`);
   const answer = await native('status');
-  expect(answer.ok && answer.hubVersion === '2.1.1', 'self-update.refused-still-serves', `hub ${answer.hubVersion}, extension ${answer.installedVersion}`);
+  expect(answer.ok && answer.hubVersion === HUB, 'self-update.refused-still-serves', `hub ${answer.hubVersion}, extension ${answer.installedVersion}`);
   const said = await shown('[data-id="hub"]');
   expect(said.includes(t('state.hub.denied')) && said.includes(t('folder.open')), 'self-update.refused-says-what-to-do', said);
   await picture('6-replacement-refused');
@@ -570,12 +603,12 @@ async function selfUpdateRefused() {
 async function selfUpdate() {
   const [before] = await windows();
   await press('main-hub', { labels: updateLabels() });
-  await until('hub 2.1.2 opens', async () => {
+  await until(`hub ${NEXT} opens`, async () => {
     const now = await windows();
-    return now.length === 1 && now[0].pid !== before.pid && (await status()).hub.version === '2.1.2';
+    return now.length === 1 && now[0].pid !== before.pid && (await status()).hub.version === NEXT;
   }, 120_000);
   const { hub } = await status(true);
-  expect(hub.operation.status === 'succeeded' && hub.updateAvailable === false, 'self-update.window-of-2.1.2', `${hub.version}, ${hub.operation.status}`);
+  expect(hub.operation.status === 'succeeded' && hub.updateAvailable === false, 'self-update.window-of-the-next', `${hub.version}, ${hub.operation.status}`);
   const marks = await marksIn(installed);
   expect(await sealOf(installed) === 'valid' && marks === 0, 'self-update.app-is-whole', `seal ${await sealOf(installed)}, ${marks} quarantine marks`);
   await until('the worker ends', async () => (await processes('/worker.app/')).length === 0);
@@ -590,22 +623,22 @@ setTimeout(async () => {
   finish();
 }, 20 * 60_000).unref();
 
-/** Back to hub 2.1.1, then the button of the extension: the worker descends from Chrome. */
+/** Back to the first hub, then the button of the extension: the worker descends from Chrome. */
 async function selfUpdateByExtension() {
   await quit();
-  renameSync(installed, join(work, 'hub-2.1.2.app'));
+  renameSync(installed, join(work, 'hub-next.app'));
   await run('/usr/bin/ditto', [join(kit, 'parts', 'first', APP), installed]);
   renameSync(join(hubRoot, 'selfupdate', 'operation.json'), join(work, 'operation.json'));
   const browser = await open(BROWSERS[0]);
   try {
     await browser.evaluate(`document.getElementById('check').click()`);
-    await until('the client sees hub 2.1.2', () => browser.evaluate(`document.getElementById('state').textContent.includes('2.1.2')`));
+    await until('the client sees the next hub', () => browser.evaluate(`document.getElementById('state').textContent.includes('${NEXT}')`));
     await browser.evaluate(`document.getElementById('updateHub').click()`);
     await until('the self-update ends', () => existsSync(join(hubRoot, 'selfupdate', 'operation.json')) && ['succeeded', 'failed'].includes(json(join(hubRoot, 'selfupdate', 'operation.json')).status));
     const { status: end, errorCode } = json(join(hubRoot, 'selfupdate', 'operation.json'));
     const { answer, error } = await browser.call(HOST, hello, 30_000);
     const marks = await marksIn(installed);
-    expect(end === 'succeeded' && answer?.hubVersion === '2.1.2' && marks === 0 && await sealOf(installed) === 'valid', 'self-update.by-the-extension',
+    expect(end === 'succeeded' && answer?.hubVersion === NEXT && marks === 0 && await sealOf(installed) === 'valid', 'self-update.by-the-extension',
       `${end} ${errorCode ?? ''}, ${error ?? `hub ${answer.hubVersion}`}, ${marks} quarantine marks, seal ${await sealOf(installed)}`);
   } finally { await browser.close(); }
 }
@@ -657,7 +690,7 @@ try {
   await install();
   await connect();
   await callDirectly();
-  await callFromBrowsers('2.1.1');
+  await callFromBrowsers(HUB);
   await confirmFirstInstall();
   await settingsWindow();
   await menuBar();
@@ -669,7 +702,7 @@ try {
   await interrupted();
   await withoutPermission(selfUpdateRefused);
   await selfUpdate();
-  await callFromBrowsers('2.1.2');
+  await callFromBrowsers(NEXT);
   await selfUpdateByExtension();
   await remove();
 } catch (error) {

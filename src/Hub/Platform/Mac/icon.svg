@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- The mark of the hub (Hub/icons.js) on the 824 px tile of a macOS icon. icon.icns is made from this file: tools/release/make-icon.mjs. -->
+  <linearGradient id="tile" x2="0" y2="1"><stop stop-color="#303034"/><stop offset="1" stop-color="#18181a"/></linearGradient>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#tile)"/>
+  <rect x="104" y="104" width="816" height="816" rx="181" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="8"/>
+  <g transform="translate(100 100) scale(25.75)">
+    <rect x="6" y="8" width="20" height="7" rx="1.5" fill="#7db7ff"/>
+    <rect x="6" y="17.5" width="20" height="7" rx="1.5" fill="#fff"/>
+  </g>
+</svg>

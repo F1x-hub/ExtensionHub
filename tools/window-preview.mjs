@@ -39,6 +39,7 @@ function bridge() {
       const binder = world.products.find(product => product.id === 'binder');
       Object.assign(binder, { bindingVerified: false, operation: { operationId: 'f1', status: 'awaiting_confirmation', version: binder.installedVersion, fresh: true } });
     }, 'Binder только что установлен, в браузере его ещё нет'],
+    oldclients: ['idle', () => {}, 'Расширения, которые ещё не слушаются переключателя'],
     yesterday: ['idle', () => {}, 'Проверено не сегодня'],
     failed: ['idle', () => {}, 'Хаб не ответил на запрос состояния'],
   };
@@ -59,6 +60,10 @@ function bridge() {
     product.browsers = [{ browser: 'chrome', state: product.registered ? 'registered' : 'missing' }];
     product.notes = product.notes?.[query.get('lang') === 'en' ? 'en' : 'ru'];
   }
+  // The mockup kept the choice among its settings; the hub sends it with the status.
+  const switches = { movielist: true, player: true, binder: false };
+  if (mac) delete switches.player;
+  if (name === 'oldclients') for (const id of Object.keys(switches)) delete switches[id];
   change(host.world);
   window.previewCalls = [];
   window.previewHost = host;
@@ -73,6 +78,8 @@ function bridge() {
     postMessage: async ({ id, action, args }) => {
       window.previewCalls.push({ action, args });
       let result = await host.call(action, args);
+      if (action === 'setAutoUpdate') { switches[args.id] = args.value; result = { success: true }; }
+      if (action === 'status') result.autoUpdates = switches;
       if (action === 'openSettings') location.href = `?${new URLSearchParams({ ...Object.fromEntries(query), page: 'settings', tab: args.tab || 'general' })}`;
       if (action === 'status' && name === 'failed') result = { success: false, errorCode: 'HUB_ACTION_FAILED' };
       if (action === 'status' && name === 'yesterday') result.checkedAt = new Date(Date.now() - 86400000);

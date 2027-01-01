@@ -766,10 +766,19 @@
             : button(act(t('action.install'), () => openInstall(id)), { key: 'folder-' + id })));
       }))],
 
-    updates: () => [el('p', { class: 'muted page-text' }, t('set.auto.text')),
-      el('ul', { class: 'group' }, el('li', { class: 'setting' }, mark('hub'), el('div', { class: 'setting-text' }, el('span', { class: 'setting-label' }, nameOf('hub')), el('span', { class: 'muted' }, t('set.auto.hub'))))),
-      el('div', { class: 'page-foot' }, el('p', { class: 'muted' }, checkedText()),
-        button(act(t('set.check'), () => load(true)), { key: 'check-now' }))],
+    updates: () => {
+      // Only what obeys the switch has one: an extension says so itself (Engine/AutoUpdates.cs).
+      const switches = ui.status.autoUpdates;
+      const ids = componentIds().filter(id => id in switches && describe(id).installed);
+      return [el('p', { class: 'muted page-text' }, t('set.auto.text')),
+        ids.length > 0 && el('h2', { class: 'group-title' }, t('set.auto')),
+        el('ul', { class: 'group' }, ids.map(id => el('li', { class: 'setting' }, mark(id),
+          el('div', { class: 'setting-text' }, el('span', { class: 'setting-label' }, nameOf(id)), el('span', { class: 'muted' }, t(switches[id] ? 'set.auto.on' : 'set.auto.off'))),
+          el('div', { class: 'setting-control' }, toggleSwitch(switches[id], `${t('set.auto')}: ${nameOf(id)}`, value => run('setAutoUpdate', { id, value }), 'auto-' + id)))),
+        el('li', { class: 'setting' }, mark('hub'), el('div', { class: 'setting-text' }, el('span', { class: 'setting-label' }, nameOf('hub')), el('span', { class: 'muted' }, t('set.auto.hub'))))),
+        el('div', { class: 'page-foot' }, el('p', { class: 'muted' }, checkedText()),
+          button(act(t('set.check'), () => load(true)), { key: 'check-now' }))];
+    },
 
     about: () => {
       const hub = describe('hub');

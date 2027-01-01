@@ -73,6 +73,8 @@ internal static partial class Program
                     return new { success = true, settings = ReadSettings() };
                 case "saveSettings":
                     return new { success = true, settings = SaveSettings(args) };
+                case "setAutoUpdate":
+                    return SetAutoUpdateFromWindow(ReadString(args, "id"), ReadChoice(args, "value"));
                 case "copyText":
                     return ReadString(args, "text") is { Length: > 0 and <= 2048 } text ? Copy(text) : ErrorResponse("COPY_INVALID", "Nothing to copy.");
                 case "copyReport":
@@ -164,11 +166,15 @@ internal static partial class Program
 
         // True when another page of the hub shows something old after this action.
         internal static bool Changes(string? action, JsonElement args) => action == "status" ? ReadBoolean(args, "refresh")
-            : action is "connectFolder" or "installProduct" or "updateProduct" or "rollback" or "resolveRecovery" or "updateHub" or "dismissComponent";
+            : action is "connectFolder" or "installProduct" or "updateProduct" or "rollback" or "resolveRecovery" or "updateHub" or "dismissComponent" or "setAutoUpdate";
 
         internal static string? ReadString(JsonElement args, string name) =>
             args.ValueKind == JsonValueKind.Object && args.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
                 ? value.GetString() : null;
+
+        private static bool? ReadChoice(JsonElement args, string name) =>
+            args.ValueKind == JsonValueKind.Object && args.TryGetProperty(name, out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False
+                ? value.GetBoolean() : null;
 
         private static bool ReadBoolean(JsonElement args, string name) =>
             args.ValueKind == JsonValueKind.Object && args.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;

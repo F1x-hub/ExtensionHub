@@ -4,7 +4,8 @@ Each file here except `shapes.json` is a conversation over protocol v2:
 requests in order, what each answer must contain, and the events between them.
 
 - `scenario.json`, Binder: a folder is connected, a release is published, the
-  executor replaces the folder, time passes, a hub release is published.
+  executor replaces the folder, time passes, a hub release is published, automatic
+  updates are turned off and on.
 - `player.json`, MovieList and its media player: the player is installed or
   absent, its catalog is published or not, a player update fails.
 

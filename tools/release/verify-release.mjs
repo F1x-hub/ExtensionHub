@@ -1,6 +1,6 @@
-// Checks a signed release folder the way its users will: the nine files and
-// nothing else, hub.json by the hub's own rules, the hashes in hub.lock.json,
-// both signatures with the public keys built into the hub.
+// Checks a signed release folder the way its users will: the twelve files
+// and nothing else, both feeds by the hub's own rules, the hashes in hub.lock.json,
+// the three signatures with the public keys built into the hub.
 //
 //   node tools/release/verify-release.mjs --dir <release folder> --version 2.0.0 --keys src/Hub/Keys
 

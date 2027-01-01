@@ -1,7 +1,7 @@
 # Extension Hub: working rules
 
 Extension Hub updates the unpacked browser extensions Binder and MovieList on
-Windows; the version for macOS is being built and is not released.
+Windows and, since 2.2.0, on macOS.
 `README.md` describes how it works, `docs/macos.md` what macOS changes; this
 file is what must not be broken while changing it.
 
@@ -22,8 +22,13 @@ What follows from it here:
 - The lock lists five files in a fixed order (`tools/release/lib.mjs`). Adding
   or renaming a client file changes what both extensions sync: change
   `hub:sync` and `hub:check` in both in the same day.
+- Nothing about the Mac goes into `hub.json`, the lock or MovieList's
+  `components.json`: released hubs refuse what they do not know there. The Mac has
+  `hub-mac.json`, and every release since 2.2.0 must carry it and the Mac file.
 - The release workflow ends with `repository_dispatch` to both extension
-  repositories; each opens its own sync pull request.
+  repositories; each opens its own sync pull request (Binder also merges it).
+- What is new is written in `docs/releases/X.Y.Z.md`, in Russian and English,
+  before the tag.
 
 ## Compatibility that cannot be taken back
 
@@ -34,7 +39,8 @@ What follows from it here:
 - The hub never installs a version lower than the installed one, so a broken
   release cannot be withdrawn: only a higher version fixes it.
 - Product ids, host names, extension ids and key ids in `src/Hub/Core` are
-  permanent. A new signing key gets the next number (`hub-2`); an existing key
+  permanent, and so is the bundle identifier of the Mac app
+  (`tools/release/mac-app.mjs`). A new signing key gets the next number (`hub-2`); an existing key
   file is never replaced (`tools/release/make-key.mjs` refuses).
 
 ## Two systems
@@ -62,8 +68,10 @@ What follows from it here:
   host answers the page with codes and values, never with sentences.
 - Protocols v1 and v2 keep their Russian sentences (`Problems.Russian`): released
   extensions show them.
-- No setting is shown before it does something. Automatic updates per component
-  have no switch until the client obeys it.
+- No setting is shown before it does something. A component has a switch for
+  automatic updates only while the client in its installed extension says that it
+  obeys it (`src/Hub/Engine/AutoUpdates.cs`). The hub keeps that choice: one for the
+  window and every browser, and the switch of an extension writes to the hub.
 
 ## Keys
 
@@ -93,6 +101,7 @@ What follows from it here:
 
 ```
 node tools/release/build.mjs --out <new folder>     the whole release build with every check
+node tools/release/build-mac.mjs --out <new folder>     the Mac file of a release, on a Mac only
 dotnet run --project tests/Hub.Tests/Hub.Tests.csproj --configuration Release
 dotnet build tests/Hub.Tests/Hub.Tests.csproj -c Release -p:HubRuntime=osx-arm64     compiles the Mac hub and its tests anywhere
 npm test            in client/

@@ -6,10 +6,14 @@ import { readHubState, reportBusyReasons, sendHubCommand, watchHubState } from '
 const state = document.getElementById('state');
 const answer = document.getElementById('answer');
 const busy = document.getElementById('busy');
+const auto = document.getElementById('auto');
 
 document.getElementById('version').textContent = chrome.runtime.getManifest().version;
 
-const show = (value) => { state.textContent = value ? JSON.stringify(value, null, 2) : 'The worker has not written a state yet.'; };
+const show = (value) => {
+  state.textContent = value ? JSON.stringify(value, null, 2) : 'The worker has not written a state yet.';
+  auto.checked = value?.autoUpdate === true;
+};
 void readHubState().then(show);
 watchHubState(show);
 
@@ -29,3 +33,4 @@ async function send(command) {
 document.getElementById('check').addEventListener('click', () => send({ command: 'check' }));
 document.getElementById('update').addEventListener('click', () => send({ command: 'update' }));
 document.getElementById('updateHub').addEventListener('click', () => send({ command: 'updateHub' }));
+auto.addEventListener('change', () => send({ command: 'setAutoUpdate', value: auto.checked }));
