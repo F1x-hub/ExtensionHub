@@ -307,14 +307,26 @@ async function rollback() {
   expect(updated === '0.1.1' && wholeRelease() === '0.1.0', 'rollback.by-the-window', `${updated} -> ${wholeRelease()}`);
 }
 
+/** The updater needs a third of a second, so its journal is read without a pause. */
+function catchUpdater(before, moment) {
+  for (const end = Date.now() + 30_000; Date.now() < end;) {
+    let now;
+    try { now = json(journal); } catch { continue; }
+    if (now.operationId !== before && now.executorPid && (now.status === moment || !['queued', 'downloading'].includes(now.status))) return now.executorPid;
+  }
+  throw new Error(`the updater never reached ${moment}`);
+}
+
 /** Kills the updater at different moments and lets the next call put things right. */
 async function interrupted() {
   const ends = [];
-  for (const delay of [0, 100, 200, 300, 400, 500, 650, 800]) {
+  const moments = ['queued', 'downloading', 'downloading', 'replacing', 'replacing', 'replacing', 'replacing', 'replacing'];
+  for (const [index, moment] of moments.entries()) {
     const before = json(journal).operationId;
-    await click('binder-update');
-    const pid = await until('the updater starts', () => { const now = json(journal); return now.operationId !== before && now.executorPid; });
-    await pause(delay);
+    await until('the button binder-update', () => page(`return document.getElementById('binder-update')?.disabled === false`));
+    const clicked = page(`document.getElementById('binder-update').click(); return true;`);
+    const pid = catchUpdater(before, moment);
+    await clicked;
     let alive = true;
     try { process.kill(pid, 'SIGKILL'); } catch { alive = false; }
     await pause(300);
@@ -328,13 +340,13 @@ async function interrupted() {
     const right = ['0.1.0', '0.1.1'].includes(folder) && (after === '0.1.0' ? operation.status === 'failed' && operation.errorCode === 'RECOVERED_AFTER_INTERRUPTION'
       : after === '0.1.1' && operation.status === 'awaiting_confirmation' && operation.canRollback === true);
     ends.push(found.status);
-    expect(right, `interrupted.after-${delay}-ms`, `${alive ? 'killed' : 'had ended'} while ${found.status}, folder ${folder}; then ${after}, ${operation.status} ${operation.errorCode ?? ''}`);
+    expect(right, `interrupted.${index + 1}-${moment}`, `${alive ? 'killed' : 'had ended'} while ${found.status}, folder ${folder}; then ${after}, ${operation.status} ${operation.errorCode ?? ''}`);
     if (after === '0.1.1') {
       await click('binder-rollback');
       await until('0.1.0 is back', async () => binderOf(await status()).installedVersion === '0.1.0');
     }
   }
-  expect(ends.some((end) => end !== 'awaiting_confirmation'), 'interrupted.really', `the updater died while: ${ends.join(', ')}`);
+  expect(['queued', 'downloading', 'replacing'].filter((status) => ends.includes(status)).length >= 2, 'interrupted.really', `the updater died while: ${ends.join(', ')}`);
 }
 
 async function selfUpdateRefused() {
