@@ -279,6 +279,24 @@ async function diagnose(name) {
   await run('/usr/sbin/screencapture', ['-x', join(out, `hang-${name}.png`)], 20_000);
 }
 
+/** What the browser thinks of the extension and what the client in it says. */
+async function clientSays(browser) {
+  const seen = {};
+  for (const [name, url, script] of [
+    ['browser', 'chrome://extensions/', `chrome.developerPrivate.getExtensionInfo('${ID}').then(({ state, version, disableReasons, runtimeErrors, manifestErrors }) => ({ state, version, disableReasons, runtimeErrors, manifestErrors }))`],
+    ['client', `chrome-extension://${ID}/page.html`, `chrome.storage.local.get()`],
+  ]) {
+    try {
+      const { targetId } = await browser.send('Target.createTarget', { url });
+      const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true });
+      await pause(3000);
+      const { result, exceptionDetails } = await browser.send('Runtime.evaluate', { expression: script, awaitPromise: true, returnByValue: true }, sessionId, 10_000);
+      seen[name] = exceptionDetails?.exception?.description ?? result.value;
+    } catch (error) { seen[name] = error.message; }
+  }
+  return JSON.stringify(seen, null, 2);
+}
+
 async function callDirectly() {
   const started = Date.now();
   const answer = await native('hello');
@@ -451,6 +469,7 @@ async function updateByExtension() {
     expect(hub.version === '2.1.1' && hub.operation?.errorCode === 'HUB_REPLACE_DENIED', 'update.hub-refused-meanwhile', `${hub.version}, ${hub.operation?.status} ${hub.operation?.errorCode}`);
   } catch (error) {
     await diagnose('update');
+    writeFileSync(join(out, 'hang-update-client.json'), await clientSays(browser));
     throw error;
   } finally { await browser.close(); }
 }
