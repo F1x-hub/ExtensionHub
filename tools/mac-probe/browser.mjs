@@ -65,7 +65,7 @@ export class Browser {
     const { targetId } = await this.send('Target.createTarget', { url: `chrome-extension://${id}/page.html` });
     ({ sessionId: this.session } = await this.send('Target.attachToTarget', { targetId, flatten: true }));
     for (let attempt = 0; attempt < 50; attempt++) {
-      if (await this.evaluate('typeof chrome?.runtime?.sendNativeMessage === "function"').catch(() => false)) return id;
+      if (await this.evaluate('typeof chrome?.runtime?.sendNativeMessage === "function"', 5_000).catch(() => false)) return id;
       await new Promise(resolve => setTimeout(resolve, 200));
     }
     throw new Error('the extension page has no chrome.runtime.sendNativeMessage');

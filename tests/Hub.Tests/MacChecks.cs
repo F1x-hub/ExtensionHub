@@ -485,7 +485,7 @@ internal static partial class HubTests
         var report = Path.Combine(world.Root, "report");
         var child = Platform.Current.Spawn(new ProcessStartInfo("/bin/sh")
         {
-            ArgumentList = { "-c", $"ps -o pgid= -p $ > '{report}.tmp'; lsof -a -p $$ -d 0,1,2 -Fn >> '{report}.tmp'; echo \"$0 $1\" >> '{report}.tmp'; mv '{report}.tmp' '{report}'; sleep 1", "a b", "в" }
+            ArgumentList = { "-c", $"ps -o pgid= -p $$ > '{report}.tmp'; lsof -a -p $$ -d 0,1,2 -Fn >> '{report}.tmp'; echo \"$0 $1\" >> '{report}.tmp'; mv '{report}.tmp' '{report}'; sleep 1", "a b", "в" }
         })!;
         Check(child.StartedAt is not null, "its start time is known");
         for (var attempt = 0; attempt < 200 && !File.Exists(report); attempt++) Thread.Sleep(50);

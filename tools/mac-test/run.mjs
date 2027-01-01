@@ -14,7 +14,7 @@
 // not that an ordinary Mac allows it: see docs/macos.md, section 10.
 
 import { execFile, spawn } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Browser } from '../mac-probe/browser.mjs';
@@ -208,11 +208,29 @@ async function callFromBrowsers(version) {
     let browser;
     try {
       browser = await open(item);
-      const { ms, answer, error } = await browser.call(HOST, hello);
+      const { ms, answer, error } = await browser.call(HOST, hello, 30_000);
       expect(answer?.ok === true && answer.hubVersion === version && answer.connected === true, `call.${item.id}-${version}`,
         error ?? `hub ${answer.hubVersion}, extension ${answer.installedVersion}, ${ms} ms`);
-    } catch (error) { expect(false, `call.${item.id}-${version}`, error.message); } finally { await browser?.close(); }
+    } catch (error) {
+      expect(false, `call.${item.id}-${version}`, error.message);
+      await diagnose(item.id);
+    } finally { await browser?.close(); }
   }
+}
+
+/** What hangs: the hub's own processes, each with its stacks, and the list of all. */
+async function diagnose(name) {
+  const { stdout } = await run('/bin/ps', ['-axo', 'pid,ppid,state,etime,%cpu,command']);
+  writeFileSync(join(out, `hang-${name}-processes.txt`), stdout);
+  for (const { pid } of (await processes('chrome-extension://')).slice(0, 3))
+    writeFileSync(join(out, `hang-${name}-${pid}.txt`), (await run('/usr/bin/sample', [String(pid), '2'], 30_000)).text);
+  await run('/usr/sbin/screencapture', ['-x', join(out, `hang-${name}.png`)], 20_000);
+}
+
+async function callDirectly() {
+  const started = Date.now();
+  const answer = await native('hello');
+  expect(answer.ok && answer.connected && answer.hubVersion === '2.1.1', 'call.without-a-browser', `hub ${answer.hubVersion}, ${Date.now() - started} ms`);
 }
 
 async function confirmFirstInstall() {
@@ -329,6 +347,12 @@ async function selfUpdate() {
   await picture('5-hub-updated');
 }
 
+setTimeout(async () => {
+  expect(false, 'run.in-time', 'not finished in 15 minutes');
+  await diagnose('end');
+  finish();
+}, 15 * 60_000).unref();
+
 // A later scenario builds on the earlier ones, so the first surprise ends the run.
 try {
   for (const { app } of BROWSERS) // never opened by a person here: do what "Open" in the dialog does
@@ -336,6 +360,7 @@ try {
   console.log(`macOS ${(await run('/usr/bin/sw_vers', ['-productVersion'])).stdout}, ${process.arch}`);
   await install();
   await connect();
+  await callDirectly();
   await callFromBrowsers('2.1.1');
   await confirmFirstInstall();
   await updateByExtension();
@@ -349,12 +374,14 @@ try {
   await picture('failed').catch(() => {});
   console.log(`The window said: ${await message().catch((problem) => problem.message)}`);
   await run('/usr/sbin/screencapture', ['-x', join(out, 'screen.png')], 20_000);
-} finally {
-  for (const { pid } of await processes('Contents/MacOS/ExtensionHub')) try { process.kill(pid); } catch { /* ended by itself */ }
+}
+for (const { pid } of await processes('Contents/MacOS/ExtensionHub')) try { process.kill(pid); } catch { /* ended by itself */ }
+finish();
+
+function finish() {
   if (existsSync(join(hubRoot, 'logs'))) cpSync(join(hubRoot, 'logs'), join(out, 'logs'), { recursive: true });
   writeFileSync(join(out, 'results.json'), JSON.stringify(results, null, 2));
-  rmSync(work, { recursive: true, force: true });
+  const failed = results.filter(({ ok }) => !ok);
+  console.log(`${results.length} checks, ${failed.length} failed.`);
+  process.exit(failed.length === 0 ? 0 : 1);
 }
-const failed = results.filter(({ ok }) => !ok);
-console.log(`${results.length} checks, ${failed.length} failed.`);
-process.exit(failed.length === 0 ? 0 : 1);
