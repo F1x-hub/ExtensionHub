@@ -279,6 +279,36 @@ internal static partial class Program
     internal static void ReplaceHubCopies(string candidate, string work, string version) =>
         Platform.Current.ReplaceHub(candidate, work, version);
 
+    // A program of .NET reads its parts from its own file while it starts. A hub
+    // that a browser started a moment before the replacement would read them from
+    // another file: it crashes, or Windows asks the person to install .NET. The
+    // extension asks the hub every two seconds during an update, so this is not rare.
+    internal static void WaitForRunningHubs(string executable)
+    {
+        for (var end = DateTime.UtcNow + TimeSpan.FromSeconds(10); DateTime.UtcNow < end && IsAnotherRunning(executable);) Thread.Sleep(20);
+    }
+
+    internal static bool IsAnotherRunning(string executable)
+    {
+        var running = false;
+        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(executable)))
+        {
+            using (process)
+            {
+                try
+                {
+                    running |= process.Id != Environment.ProcessId
+                        && string.Equals(process.MainModule?.FileName, executable, StringComparison.OrdinalIgnoreCase);
+                }
+                // Windows cannot name the file of a process in its first moments,
+                // and those are the ones that matter. A process of another person is refused.
+                catch (System.ComponentModel.Win32Exception error) { running |= error.NativeErrorCode != 5; }
+                catch (InvalidOperationException) { }
+            }
+        }
+        return running;
+    }
+
     // A worker that died is noticed by any later call: the journal is closed
     // by what is on disk, so the client stops waiting.
     internal static void MaintainSelfUpdate()

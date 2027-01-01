@@ -231,6 +231,7 @@ internal static partial class Program
             // File.Replace is atomic: a crash exposes the complete old or new
             // image, while the previous executable remains available for recovery.
             RetryFileMutation(() => {
+                WaitForRunningHubs(permanent);
                 if (File.Exists(permanent)) File.Replace(staged, permanent, backup);
                 else File.Move(staged, permanent);
             });

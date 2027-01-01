@@ -59,6 +59,7 @@ internal static partial class HubTests
             ("locks: products are independent, the gate is not", Locks),
             ("MovieList: update through v1", MovieListV1Cycle),
             ("hub self-update from its own feed", SelfUpdateFromFeed),
+            ("the hub waits for the hubs that run", SelfUpdateWaitsForRunningHubs),
             ("hub self-update through the MovieList catalog", SelfUpdateFromCatalog),
             ("MovieList: the media player through v2", PlayerThroughV2),
             ("settings of the window", WindowSettings),
@@ -1043,6 +1044,25 @@ internal static partial class HubTests
         Same(true, Flag(TestWorld.V2(Products.Binder, "hub_update", ("operationId", clientId)), "ok"), "the same request again is the same update");
         Refused(TestWorld.V2(Products.Binder, "hub_update", ("operationId", Guid.NewGuid().ToString("D"))), "HUB_UPDATING", "a second hub update");
         Same(state.OperationId, Program.ReadSelfUpdate()!.OperationId, "one update, one journal");
+    }
+
+    // The hub's file is not replaced under a hub that a browser has just started.
+    private static void SelfUpdateWaitsForRunningHubs()
+    {
+        using var world = new TestWorld();
+        var file = Path.Combine(world.Root, "Started" + (OperatingSystem.IsWindows() ? ".exe" : ""));
+        File.Copy(OperatingSystem.IsWindows() ? Path.Combine(Environment.SystemDirectory, "ping.exe") : "/bin/sleep", file);
+        Same(false, Program.IsAnotherRunning(file), "nobody runs it");
+        Same(false, Program.IsAnotherRunning(Environment.ProcessPath!), "the one who asks does not count");
+        for (var round = 0; round < 20; round++)
+        {
+            var start = new ProcessStartInfo(file, OperatingSystem.IsWindows() ? "-n 60 127.0.0.1" : "60") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+            using var running = Process.Start(start)!;
+            Same(true, Program.IsAnotherRunning(file), "seen from its first moment");
+            running.Kill();
+            running.WaitForExit();
+            Same(false, Program.IsAnotherRunning(file), "and not after it ended");
+        }
     }
 
     private static void SelfUpdateFromCatalog()

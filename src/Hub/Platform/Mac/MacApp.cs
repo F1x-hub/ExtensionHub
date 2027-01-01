@@ -129,6 +129,7 @@ internal sealed partial class MacPlatform
         try
         {
             Directory.CreateDirectory(Env.Applications);
+            Program.WaitForRunningHubs(Env.MainExe);
             if (existed) Native.Swap(app, Env.MainApp);
             else Directory.Move(app, Env.MainApp);
         }
