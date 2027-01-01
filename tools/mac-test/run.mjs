@@ -326,9 +326,9 @@ async function interrupted() {
     await until('the button binder-update', () => page(`return document.getElementById('binder-update')?.disabled === false`));
     const clicked = page(`document.getElementById('binder-update').click(); return true;`);
     const pid = catchUpdater(before, moment);
-    await clicked;
     let alive = true;
     try { process.kill(pid, 'SIGKILL'); } catch { alive = false; }
+    await clicked;
     await pause(300);
     const found = json(journal);
     const folder = wholeRelease();
