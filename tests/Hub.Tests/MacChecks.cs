@@ -471,6 +471,8 @@ internal static partial class HubTests
         MacPlatform.CopyFolder(source, target);
         var copy = Path.Combine(target, "inner", "program");
         Check(Native.HasQuarantine(program) && !Native.HasQuarantine(copy) && !Native.HasQuarantine(target), "a byte copy leaves the mark behind");
+        Native.ClearQuarantine(program);
+        Check(!Native.HasQuarantine(program), "the mark of the hub's own copies can be taken off");
         Same(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(program))), Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(copy))), "the same bytes");
         Same(File.GetUnixFileMode(program), File.GetUnixFileMode(copy), "the same mode");
 

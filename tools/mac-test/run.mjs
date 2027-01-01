@@ -196,9 +196,21 @@ async function open({ id, app, data }) {
   const browser = new Browser(join('/Applications', `${app}.app`, 'Contents', 'MacOS', app), join(work, `profile-${id}`));
   mkdirSync(browser.hostFolder, { recursive: true });
   cpSync(join(data, 'NativeMessagingHosts', `${HOST}.json`), join(browser.hostFolder, `${HOST}.json`));
+  await developerMode(browser);
   const loaded = await browser.load(binder);
   if (loaded !== ID) throw new Error(`${app} gave the extension the id ${loaded}`);
   return browser;
+}
+
+/** What the friend does on the extensions page. Without it a browser drops the extension when it reloads itself. */
+async function developerMode(browser) {
+  const { targetId } = await browser.send('Target.createTarget', { url: 'chrome://extensions/' });
+  const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true });
+  await until('developer mode', async () => (await browser.send('Runtime.evaluate', {
+    expression: '(async () => { await chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true }); return (await chrome.developerPrivate.getProfileConfiguration()).inDeveloperMode; })()',
+    awaitPromise: true, returnByValue: true,
+  }, sessionId, 5_000)).result.value === true, 20_000);
+  await browser.send('Target.closeTarget', { targetId });
 }
 
 const hello = { protocolVersion: 2, productId: 'binder', requestId: 'hello', action: 'hello' };
@@ -224,6 +236,7 @@ async function diagnose(name) {
   writeFileSync(join(out, `hang-${name}-processes.txt`), stdout);
   for (const { pid } of (await processes('chrome-extension://')).slice(0, 3))
     writeFileSync(join(out, `hang-${name}-${pid}.txt`), (await run('/usr/bin/sample', [String(pid), '2'], 30_000)).text);
+  writeFileSync(join(out, `hang-${name}-folder.txt`), existsSync(binder) ? readdirSync(binder).join('\n') : 'no folder');
   await run('/usr/sbin/screencapture', ['-x', join(out, `hang-${name}.png`)], 20_000);
 }
 
@@ -241,6 +254,14 @@ async function confirmFirstInstall() {
   expect(operation.version === '0.1.0', 'connect.client-confirmed', operation.status);
 }
 
+/** The nearest thing to a refusal by macOS that a runner can do. */
+async function withoutPermission(action) {
+  chmodSync(applications, 0o555);
+  try { await action(); } finally { chmodSync(applications, 0o755); }
+}
+
+// The client updates the hub first. The system refuses that here, and the
+// extension is updated all the same.
 async function updateByExtension() {
   await click('kit-next');
   const answer = await until('release 2 is seen', async () => {
@@ -260,6 +281,11 @@ async function updateByExtension() {
       return operation?.version === '0.1.1' && operation.status === 'succeeded' && operation;
     }, 90_000);
     expect(wholeRelease() === '0.1.1', 'update.by-the-extension', `${operation.status}: ${wholeRelease()}`);
+    const { hub } = await status();
+    expect(hub.version === '2.1.1' && hub.operation?.errorCode === 'HUB_REPLACE_DENIED', 'update.hub-refused-meanwhile', `${hub.version}, ${hub.operation?.status} ${hub.operation?.errorCode}`);
+  } catch (error) {
+    await diagnose('update');
+    throw error;
   } finally { await browser.close(); }
 }
 
@@ -313,21 +339,17 @@ async function interrupted() {
 
 async function selfUpdateRefused() {
   const [before] = await windows();
-  chmodSync(applications, 0o555); // the nearest thing to a refusal that a runner can do
-  try {
-    await click('hub-update');
-    const { hub } = await until('the refusal is shown', async () => {
-      const now = await status();
-      return now.hub.operation?.errorCode === 'HUB_REPLACE_DENIED' && now;
-    }, 120_000);
-    await until('the window is open again', async () => { const now = await windows(); return now.length === 1 && now[0].pid !== before.pid; });
-    expect(hub.version === '2.1.1' && await sealOf(installed) === 'valid', 'self-update.refused-keeps-2.1.1', `${hub.operation.status} ${hub.operation.errorCode}, seal ${await sealOf(installed)}`);
-    const kept = join(hubRoot, 'selfupdate', json(join(hubRoot, 'selfupdate', 'operation.json')).operationId, APP);
-    expect(await sealOf(kept) === 'valid', 'self-update.refused-keeps-the-new-app', `for "Show in Finder": seal ${await sealOf(kept)}`);
-    const answer = await native('status');
-    expect(answer.ok && answer.hubVersion === '2.1.1', 'self-update.refused-still-serves', `hub ${answer.hubVersion}, extension ${answer.installedVersion}`);
-    await picture('4-replacement-refused');
-  } finally { chmodSync(applications, 0o755); }
+  const earlier = json(join(hubRoot, 'selfupdate', 'operation.json')).operationId;
+  await click('hub-update');
+  await until('the window is open again', async () => { const now = await windows(); return now.length === 1 && now[0].pid !== before.pid; }, 120_000);
+  const { hub } = await status();
+  expect(json(join(hubRoot, 'selfupdate', 'operation.json')).operationId !== earlier, 'self-update.the-button-tries-again', hub.operation.errorCode);
+  expect(hub.version === '2.1.1' && await sealOf(installed) === 'valid', 'self-update.refused-keeps-2.1.1', `${hub.operation.status} ${hub.operation.errorCode}, seal ${await sealOf(installed)}`);
+  const kept = join(hubRoot, 'selfupdate', json(join(hubRoot, 'selfupdate', 'operation.json')).operationId, APP);
+  expect(await sealOf(kept) === 'valid', 'self-update.refused-keeps-the-new-app', `for "Show in Finder": seal ${await sealOf(kept)}`);
+  const answer = await native('status');
+  expect(answer.ok && answer.hubVersion === '2.1.1', 'self-update.refused-still-serves', `hub ${answer.hubVersion}, extension ${answer.installedVersion}`);
+  await picture('4-replacement-refused');
 }
 
 async function selfUpdate() {
@@ -353,6 +375,26 @@ setTimeout(async () => {
   finish();
 }, 15 * 60_000).unref();
 
+/** Back to hub 2.1.1, then the button of the extension: the worker descends from Chrome. */
+async function selfUpdateByExtension() {
+  for (const { pid } of await windows()) process.kill(pid);
+  renameSync(installed, join(work, 'hub-2.1.2.app'));
+  await run('/usr/bin/ditto', [join(kit, 'parts', 'first', APP), installed]);
+  renameSync(join(hubRoot, 'selfupdate', 'operation.json'), join(work, 'operation.json'));
+  const browser = await open(BROWSERS[0]);
+  try {
+    await browser.evaluate(`document.getElementById('check').click()`);
+    await until('the client sees hub 2.1.2', () => browser.evaluate(`document.getElementById('state').textContent.includes('2.1.2')`));
+    await browser.evaluate(`document.getElementById('updateHub').click()`);
+    await until('the self-update ends', () => existsSync(join(hubRoot, 'selfupdate', 'operation.json')) && ['succeeded', 'failed'].includes(json(join(hubRoot, 'selfupdate', 'operation.json')).status));
+    const { status: end, errorCode } = json(join(hubRoot, 'selfupdate', 'operation.json'));
+    const { answer, error } = await browser.call(HOST, hello, 30_000);
+    const marks = await marksIn(installed);
+    expect(end === 'succeeded' && answer?.hubVersion === '2.1.2' && marks === 0 && await sealOf(installed) === 'valid', 'self-update.by-the-extension',
+      `${end} ${errorCode ?? ''}, ${error ?? `hub ${answer.hubVersion}`}, ${marks} quarantine marks, seal ${await sealOf(installed)}`);
+  } finally { await browser.close(); }
+}
+
 // A later scenario builds on the earlier ones, so the first surprise ends the run.
 try {
   for (const { app } of BROWSERS) // never opened by a person here: do what "Open" in the dialog does
@@ -363,12 +405,13 @@ try {
   await callDirectly();
   await callFromBrowsers('2.1.1');
   await confirmFirstInstall();
-  await updateByExtension();
+  await withoutPermission(updateByExtension);
   await rollback();
   await interrupted();
-  await selfUpdateRefused();
+  await withoutPermission(selfUpdateRefused);
   await selfUpdate();
   await callFromBrowsers('2.1.2');
+  await selfUpdateByExtension();
 } catch (error) {
   expect(false, 'run.finished', error.message);
   await picture('failed').catch(() => {});

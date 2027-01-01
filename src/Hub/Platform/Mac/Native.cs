@@ -24,6 +24,7 @@ internal static class Native
     [DllImport(LibC)] private static extern int proc_pidpath(int pid, byte[] path, uint size);
     [DllImport(LibC, SetLastError = true)] private static extern int renamex_np(string from, string to, uint flags);
     [DllImport(LibC, SetLastError = true)] private static extern nint getxattr(string path, string name, IntPtr value, nuint size, uint position, int options);
+    [DllImport(LibC)] private static extern int removexattr(string path, string name, int options);
     [DllImport(LibC)] private static extern IntPtr realpath(string path, byte[] resolved);
     [DllImport(LibC, EntryPoint = "stat", SetLastError = true)] private static extern int StatArm(string path, byte[] buffer);
     [DllImport(LibC, EntryPoint = "stat$INODE64", SetLastError = true)] private static extern int StatIntel(string path, byte[] buffer);
@@ -54,6 +55,11 @@ internal static class Native
     }
 
     public static bool HasQuarantine(string path) => getxattr(path, "com.apple.quarantine", 0, 0, 0, 0) >= 0;
+
+    // macOS marks every file written by a process that a browser started, so a
+    // hub asked by an extension marks its own copies. macOS would then refuse
+    // to run them. Only for an app whose origin the hub has checked itself.
+    public static void ClearQuarantine(string path) => removexattr(path, "com.apple.quarantine", 0);
 
     // Device and inode: what makes a folder the same folder whatever its path.
     // Null when it cannot be read.

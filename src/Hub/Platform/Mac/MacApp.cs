@@ -85,11 +85,12 @@ internal sealed partial class MacPlatform
         finally { Program.TryDeleteDirectory(work); }
     }
 
-    // File.Copy would take the quarantine mark along, and the installed app
-    // would then be a "downloaded" one for macOS.
+    // Copies the hub's app. File.Copy would take the quarantine mark along, and
+    // the installed app would then be a "downloaded" one for macOS.
     public static void CopyFolder(string source, string target)
     {
         Directory.CreateDirectory(target);
+        Native.ClearQuarantine(target);
         foreach (var folder in Directory.EnumerateDirectories(source)) CopyFolder(folder, Path.Combine(target, Path.GetFileName(folder)));
         foreach (var file in Directory.EnumerateFiles(source))
         {
@@ -100,6 +101,7 @@ internal sealed partial class MacPlatform
             });
             input.CopyTo(output);
             output.Flush(flushToDisk: true);
+            Native.ClearQuarantine(output.Name);
         }
     }
 
@@ -176,8 +178,9 @@ internal sealed partial class MacPlatform
         using (var archive = ZipFile.OpenRead(download))
             if (archive.Entries.Any(entry => !entry.FullName.StartsWith(AppName + "/", StringComparison.Ordinal)))
                 throw new InvalidDataException("The hub's archive holds something besides the app.");
-        // A file the hub writes itself has no quarantine mark.
         ZipFile.ExtractToDirectory(download, work);
+        // The signed feed vouches for these bytes, see DownloadComponentFile.
+        foreach (var path in Directory.EnumerateFileSystemEntries(app, "*", SearchOption.AllDirectories).Prepend(app)) Native.ClearQuarantine(path);
         CheckApp(app, version);
         return app;
     }
