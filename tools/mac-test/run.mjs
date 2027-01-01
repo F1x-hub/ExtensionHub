@@ -148,7 +148,8 @@ async function processes(text) {
   return stdout.split('\n').map((line) => /^\s*(\d+)\s+(\S+)\s+(.*)$/.exec(line)).filter((found) => found && !found[2].startsWith('Z') && found[3].includes(text))
     .map((found) => ({ pid: Number(found[1]), command: found[3] }));
 }
-const windows = async () => (await processes(`${executable} --setup`));
+// A start by hand has no argument, a start by the hub has --setup, a call from a browser has an address.
+const windows = async () => (await processes(executable)).filter(({ command }) => /^( --setup.*)?$/.test(command.slice(executable.length)));
 
 // ---- the host ----
 
@@ -294,10 +295,13 @@ async function confirmFirstInstall() {
 
 // ---- the window itself ----
 
-const choose = (key, value) => page(`
+const choose = async (key, value) => {
+  await press('tab-general', { settings: true });
+  await page(`
   const list = document.querySelector('[data-key="${key}"]');
   list.value = '${value}';
   list.dispatchEvent(new Event('change', { bubbles: true }));`, { settings: true });
+};
 const look = () => page(`return { language: document.documentElement.lang, theme: document.documentElement.dataset.theme, system: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', row: document.querySelector('[data-id="hub"] .row-line').innerText }`);
 
 async function settingsWindow() {

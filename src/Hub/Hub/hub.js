@@ -609,7 +609,7 @@
     if (isRunning(ui.status.hub.operation)) return [t('summary.selfupdate'), t('note.hub.running')];
     if (all.some(model => model.busy)) return [t(all.some(model => model.busy && !model.installed) ? 'summary.installing' : 'summary.working'), checked];
     if (problems) return [t('summary.problems', { count: problems }), checked];
-    if (!connected) return [t('summary.none'), offline ? t('checked.never') : t('checked.first')];
+    if (!connected) return [t('summary.none'), offline ? (ui.checking ? checked : t('checked.never')) : t('checked.first')];
     if (offline) return [t('summary.offline'), ui.checking || !ui.checkedAt ? checked : when('checked.offline', ui.checkedAt)];
     if (all.some(model => model.browserStep)) return [t('summary.browser'), checked];
     if (updates) return [t('summary.updates', { count: updates }), checked];
