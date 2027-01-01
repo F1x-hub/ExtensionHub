@@ -578,7 +578,7 @@ async function selfUpdate() {
   expect(hub.operation.status === 'succeeded' && hub.updateAvailable === false, 'self-update.window-of-2.1.2', `${hub.version}, ${hub.operation.status}`);
   const marks = await marksIn(installed);
   expect(await sealOf(installed) === 'valid' && marks === 0, 'self-update.app-is-whole', `seal ${await sealOf(installed)}, ${marks} quarantine marks`);
-  await until('the worker ends', async () => (await processes('worker.app')).length === 0);
+  await until('the worker ends', async () => (await processes('/worker.app/')).length === 0);
   const product = binderOf(await status());
   expect(product.browsers.every((link) => link.state === 'registered'), 'self-update.still-connected', product.browsers);
   await picture('7-hub-updated');
