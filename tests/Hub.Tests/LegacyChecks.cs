@@ -254,7 +254,7 @@ internal static class LegacyChecks
                 throw new Exception("Draining must map to installing without stale progress.");
             Console.WriteLine("Size-based hub download deadline and mirrored broker phase/progress passed.");
             var hubResources = updater.Assembly.GetManifestResourceNames();
-            foreach (var resource in new[] { "hub/index.html", "hub/hub.css", "hub/hub.js" })
+            foreach (var resource in new[] { "hub/index.html", "hub/hub.css", "hub/hub.js", "hub/texts.js", "hub/icons.js" })
                 if (!hubResources.Contains(resource)) throw new Exception($"Hub resource {resource} is not embedded.");
             Console.WriteLine("Assembly version source, day-old confirmation expiry, non-blocking component recovery, installer exit codes and embedded hub UI passed.");
             var download = updater.GetMethod("DownloadFile", BindingFlags.Static | BindingFlags.NonPublic)!;

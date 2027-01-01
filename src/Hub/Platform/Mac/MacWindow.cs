@@ -1,10 +1,12 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 
-// The hub's window on a Mac: WKWebView made from C# alone, through the
+// The hub's windows on a Mac: WKWebView made from C# alone, through the
 // Objective-C runtime. AppKit is called on the main thread only, and no
-// exception may leave a method the system calls.
+// exception may leave a method the system calls. Settings are a second window
+// with the same page; the menu bar is in MacMenu.cs.
 internal static unsafe partial class MacWindow
 {
     private const string Scheme = "hub-app";
@@ -23,21 +25,34 @@ internal static unsafe partial class MacWindow
         })();
         """;
 
+    private sealed class HubPage
+    {
+        public IntPtr Window, View;
+    }
+
     private static readonly ConcurrentQueue<Action> Queue = new();
     private static Program.WindowActions actions = null!;
-    private static IntPtr application, window, view, target;
+    private static IntPtr application, target;
+    private static HubPage main = null!;
+    private static HubPage? settings;
+    private static bool settingsSized;
 
     public static int Run(bool installBusy)
     {
-        actions = new Program.WindowActions(installBusy, () => OnMainThread(Quit));
+        actions = new Program.WindowActions(installBusy, () => OnMainThread(Quit), text =>
+        {
+            OnMainThread(() => Copy(text));
+            return true;
+        });
         StartApplication();
         target = Objc.New(DefineTarget());
         Objc.Send(application, "setDelegate:", target);
+        ApplyTheme();
         BuildMenu();
-        BuildWindow();
+        BuildMainWindow();
         Objc.SendBool(application, "activateIgnoringOtherApps:", true);
 
-        SingleInstance.Listen(command => OnMainThread(command == "quit" ? Quit : Show), CancellationToken.None);
+        SingleInstance.Listen(command => OnMainThread(command == "quit" ? Quit : () => Show(main)), CancellationToken.None);
 #if HUB_TEST_CHANNEL
         StartDriver();
 #endif
@@ -65,56 +80,116 @@ internal static unsafe partial class MacWindow
         Objc.SendInteger(application, "setActivationPolicy:", 0); // a regular app with a menu bar and a Dock icon
     }
 
-    private static void Show()
+    private static void Show(HubPage page)
     {
         Objc.SendBool(application, "activateIgnoringOtherApps:", true);
-        Objc.Send(window, "makeKeyAndOrderFront:", 0);
+        Objc.Send(page.Window, "makeKeyAndOrderFront:", 0);
+        Objc.Send(page.Window, "makeFirstResponder:", page.View);
     }
 
     private static void Quit() => Objc.Send(application, "terminate:", 0);
 
-    private static void BuildWindow()
+    // ---- the two windows ----
+
+    private const nuint Titled = 1, Closable = 2, Miniaturizable = 4, Resizable = 8, FullScreen = 1 << 14, FullSizeContent = 1 << 15;
+    private const nint UnifiedToolbar = 3, CompactToolbar = 4;
+
+    private sealed record Place(string Frame);
+
+    private static void BuildMainWindow()
     {
-        const nuint titled = 1, closable = 2, miniaturizable = 4, resizable = 8;
-        var frame = new Rect(0, 0, 820, 720);
-        window = Objc.SendWindowInit(Objc.Send(Objc.Class("NSWindow"), "alloc"), frame, titled | closable | miniaturizable | resizable, 2, false);
+        main = BuildWindow("main", null, new Rect(0, 0, 680, 560), Titled | Closable | Miniaturizable | Resizable | FullSizeContent, UnifiedToolbar);
+        Objc.SendPair(main.Window, "setMinSize:", new Pair(440, 420));
+        Objc.Send(main.Window, "setDelegate:", target);
+        Objc.Send(main.Window, "center");
+        // The system moves it onto a screen when its own is gone.
+        if (Program.ReadJson<Place>(Program.WindowPlacePath) is { Frame: { } frame }) Objc.Send(main.Window, "setFrameFromString:", Objc.String(frame));
+        // Shown by Loaded, so that it never appears empty.
+    }
+
+    private static void OpenSettings(string? tab)
+    {
+        if (settings is null) settings = BuildWindow("settings", tab, new Rect(0, 0, 580, 420), Titled | Closable | FullSizeContent, CompactToolbar);
+        else if (settingsSized)
+        {
+            if (tab is not null) Tell(settings, new { @event = "tab", tab });
+            Show(settings);
+        }
+    }
+
+    // As high as its page says, with the upper edge where it was. The first
+    // time the window is also shown: before that nobody knows its height.
+    private static void SizeSettings(double height)
+    {
+        if (settings is null) return;
+        var old = FrameOf(settings.Window);
+        height = Math.Clamp(height, 300, 620);
+        Objc.SendFrame(settings.Window, new Rect(old.X, old.Y + old.Height - height, old.Width, height));
+        if (settingsSized) return;
+        settingsSized = true;
+        Objc.Send(settings.Window, "center");
+        Show(settings);
+    }
+
+    // "x y width height" and the same of the screen. Asking for the struct
+    // itself needs another call on Intel than on Apple silicon.
+    private static Rect FrameOf(IntPtr window)
+    {
+        var numbers = Objc.Text(Objc.Send(window, "stringWithSavedFrame")).Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Take(4).Select(number => double.Parse(number, CultureInfo.InvariantCulture)).ToArray();
+        return new Rect(numbers[0], numbers[1], numbers[2], numbers[3]);
+    }
+
+    // The page reaches under the title bar, which is transparent. An empty
+    // toolbar gives the three buttons the height and the place they have in
+    // other programs.
+    private static HubPage BuildWindow(string page, string? tab, Rect frame, nuint style, nint toolbarStyle)
+    {
+        var window = Objc.SendWindowInit(Objc.Send(Objc.Class("NSWindow"), "alloc"), frame, style, 2, false);
         Objc.SendBool(window, "setReleasedWhenClosed:", false);
         Objc.Send(window, "setTitle:", Objc.String("Extension Hub" + Channel.DisplaySuffix));
+        Objc.SendInteger(window, "setTitleVisibility:", 1);
+        Objc.SendBool(window, "setTitlebarAppearsTransparent:", true);
+        Objc.Send(window, "setToolbar:", Objc.Send(Objc.Send(Objc.Class("NSToolbar"), "alloc"), "initWithIdentifier:", Objc.String(page)));
+        Objc.SendInteger(window, "setToolbarStyle:", toolbarStyle);
+        Objc.SendInteger(window, "setTitlebarSeparatorStyle:", 1);
 
         var configuration = Objc.New("WKWebViewConfiguration");
+        // Nothing of the page is kept on the disk.
+        Objc.Send(configuration, "setWebsiteDataStore:", Objc.Send(Objc.Class("WKWebsiteDataStore"), "nonPersistentDataStore"));
         var controller = Objc.Send(configuration, "userContentController");
         Objc.Send(controller, "addScriptMessageHandler:name:", target, Objc.String("hub"));
-        Objc.Send(controller, "addUserScript:", Objc.SendScriptInit(Objc.Send(Objc.Class("WKUserScript"), "alloc"), Objc.String(Bridge), 0, true));
+        foreach (var script in new[] { Bridge, actions.StartScript(page, tab) })
+            Objc.Send(controller, "addUserScript:", Objc.SendScriptInit(Objc.Send(Objc.Class("WKUserScript"), "alloc"), Objc.String(script), 0, true));
         Objc.Send(configuration, "setURLSchemeHandler:forURLScheme:", target, Objc.String(Scheme));
-        view = Objc.SendViewInit(Objc.Send(Objc.Class("WKWebView"), "alloc"), frame, configuration);
+        var view = Objc.SendViewInit(Objc.Send(Objc.Class("WKWebView"), "alloc"), frame, configuration);
         Objc.Send(view, "setNavigationDelegate:", target);
         Objc.Send(window, "setContentView:", view);
-        Objc.Send(window, "center");
-        Objc.Send(window, "makeKeyAndOrderFront:", 0);
-        Objc.Send(window, "makeFirstResponder:", view);
         var url = Objc.Send(Objc.Class("NSURL"), "URLWithString:", Objc.String($"{Scheme}://app/index.html"));
         Objc.Send(view, "loadRequest:", Objc.Send(Objc.Class("NSURLRequest"), "requestWithURL:", url));
+        return new HubPage { Window = window, View = view };
     }
 
-    // Cmd+C and the rest work only while a menu item owns the shortcut.
-    private static void BuildMenu()
+    // The title bar, the menus and the lists of choices follow the setting too.
+    private static void ApplyTheme()
     {
-        var bar = Objc.New("NSMenu");
-        AddMenu(bar, "Extension Hub", ("Завершить Extension Hub", "terminate:", "q"));
-        AddMenu(bar, "Правка", ("Отменить", "undo:", "z"), ("Повторить", "redo:", "Z"), ("Вырезать", "cut:", "x"), ("Скопировать", "copy:", "c"),
-            ("Вставить", "paste:", "v"), ("Выбрать все", "selectAll:", "a"));
-        AddMenu(bar, "Окно", ("Свернуть", "performMiniaturize:", "m"), ("Закрыть", "performClose:", "w"));
-        Objc.Send(application, "setMainMenu:", bar);
+        var name = Program.ReadSettings().Theme switch { "light" => "NSAppearanceNameAqua", "dark" => "NSAppearanceNameDarkAqua", _ => null };
+        Objc.Send(application, "setAppearance:", name is null ? 0 : Objc.Send(Objc.Class("NSAppearance"), "appearanceNamed:", Objc.String(name)));
     }
 
-    private static void AddMenu(IntPtr bar, string title, params (string Title, string Action, string Key)[] items)
+    private static void Copy(string text)
     {
-        var menu = Objc.Send(Objc.Send(Objc.Class("NSMenu"), "alloc"), "initWithTitle:", Objc.String(title));
-        foreach (var item in items)
-            Objc.Send(menu, "addItemWithTitle:action:keyEquivalent:", Objc.String(item.Title), Objc.Selector(item.Action), Objc.String(item.Key));
-        var holder = Objc.New("NSMenuItem");
-        Objc.Send(holder, "setSubmenu:", menu);
-        Objc.Send(bar, "addItem:", holder);
+        var board = Objc.Send(Objc.Class("NSPasteboard"), "generalPasteboard");
+        Objc.Send(board, "clearContents");
+        Objc.Send(board, "setString:forType:", Objc.String(text), Objc.String("public.utf8-plain-text"));
+    }
+
+    // Moves the window while the button that was pressed on its head is down.
+    private static void Drag(HubPage page)
+    {
+        if (Objc.Send(Objc.Class("NSEvent"), "pressedMouseButtons") == 0) return;
+        var now = Objc.Send(application, "currentEvent");
+        if (now != 0) Objc.Send(page.Window, "performWindowDragWithEvent:", now);
     }
 
     private static void OnMainThread(Action action)
@@ -138,6 +213,11 @@ internal static unsafe partial class MacWindow
         Add("userContentController:didReceiveScriptMessage:", (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, IntPtr, void>)&Received, "v@:@@");
         Add("webView:startURLSchemeTask:", (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, IntPtr, void>)&Serve, "v@:@@");
         Add("webView:stopURLSchemeTask:", (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, IntPtr, void>)&Ignore, "v@:@@");
+        Add("webView:didFinishNavigation:", (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, IntPtr, void>)&Loaded, "v@:@@");
+        Add("windowWillClose:", (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&MainWindowCloses, "v@:@");
+        Add("applicationWillTerminate:", (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&Ending, "v@:@");
+        Add("command:", (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&Command, "v@:@");
+        Add("validateMenuItem:", (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, byte>)&MayCommand, "B@:@");
         Add("webView:decidePolicyForNavigationAction:decisionHandler:", (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, IntPtr, IntPtr, void>)&Navigating, "v@:@@@?");
         Add("drain:", (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&Drain, "v@:@");
         Objc.objc_registerClassPair(type);
@@ -160,6 +240,32 @@ internal static unsafe partial class MacWindow
             try { action(); }
             catch (Exception error) { Failed("drain", error); }
         }
+    }
+
+    [UnmanagedCallersOnly]
+    private static void Loaded(IntPtr self, IntPtr selector, IntPtr webView, IntPtr navigation)
+    {
+        try { if (webView == main.View) Show(main); }
+        catch (Exception error) { Failed("loaded", error); }
+    }
+
+    // The settings window alone is not the program.
+    [UnmanagedCallersOnly]
+    private static void MainWindowCloses(IntPtr self, IntPtr selector, IntPtr notification)
+    {
+        try { OnMainThread(Quit); }
+        catch (Exception error) { Failed("close", error); }
+    }
+
+    [UnmanagedCallersOnly]
+    private static void Ending(IntPtr self, IntPtr selector, IntPtr notification)
+    {
+        try
+        {
+            if (((nuint)Objc.Send(main.Window, "styleMask") & FullScreen) == 0)
+                Program.WriteJsonAtomic(Program.WindowPlacePath, new Place(Objc.Text(Objc.Send(main.Window, "stringWithSavedFrame"))));
+        }
+        catch (Exception error) { Failed("ending", error); }
     }
 
     private static void Failed(string where, Exception error) =>
@@ -186,6 +292,7 @@ internal static unsafe partial class MacWindow
     {
         try
         {
+            var page = settings is not null && Objc.Send(message, "webView") == settings.View ? settings : main;
             using var document = JsonDocument.Parse(Objc.Text(Objc.Send(message, "body")));
             var id = document.RootElement.GetProperty("id").GetString();
             var action = document.RootElement.GetProperty("action").GetString();
@@ -194,34 +301,70 @@ internal static unsafe partial class MacWindow
             {
                 // The dialog runs its own event loop, so it waits until this call is over.
                 case "chooseFolder":
-                    OnMainThread(() => Answer(id, ChooseFolder(args)));
+                    OnMainThread(() => Answer(page, id, ChooseFolder(args)));
                     return;
+                case "saveSettings":
+                    Answer(page, id, actions.Run(action, args));
+                    SettingsChanged(page);
+                    return;
+                case "openSettings":
+                    OpenSettings(Program.WindowActions.ReadString(args, "tab"));
+                    break;
+                case "closeSettings":
+                    Objc.Send(page.Window, "orderOut:", 0);
+                    break;
+                case "resizeSettings":
+                    SizeSettings(args.GetProperty("height").GetDouble());
+                    break;
+                case "updatable":
+                    updatable = args.GetProperty("count").GetInt32();
+                    break;
+                case "dragWindow":
+                    Drag(page);
+                    break;
+                case "zoomWindow":
+                    Objc.Send(page.Window, "performZoom:", 0);
+                    break;
 #if HUB_TEST_CHANNEL
-                case "testKit":
-                    Answer(id, TestKit.Select(Program.WindowActions.ReadString(args, "select")));
-                    return;
                 case "testAnswer":
                     KeepAnswer(args);
                     return;
-#else
-                case "testKit":
-                    Answer(id, new { success = true });
-                    return;
 #endif
+                default:
+                    // Everything else runs in the background, so the network never freezes the window.
+                    _ = Task.Run(() =>
+                    {
+                        var result = actions.Run(action, args);
+                        OnMainThread(() =>
+                        {
+                            Answer(page, id, result);
+                            if (Program.WindowActions.Changes(action, args)) TellOthers(page, new { @event = "changed" });
+                        });
+                    });
+                    return;
             }
-            // Everything else runs in the background, so the network never freezes the window.
-            _ = Task.Run(() =>
-            {
-                var result = actions.Run(action, args);
-                OnMainThread(() => Answer(id, result));
-            });
+            Answer(page, id, new { success = true });
         }
         catch (Exception error) { Failed("received", error); }
     }
 
+    private static void SettingsChanged(HubPage? by)
+    {
+        TellOthers(by, new { @event = "settings", settings = Program.ReadSettings() });
+        ApplyTheme();
+        BuildMenu();
+    }
+
+    private static void Answer(HubPage page, string? id, object result) => Tell(page, new { id, result });
+
+    private static void TellOthers(HubPage? except, object message)
+    {
+        foreach (var page in new[] { main, settings }) if (page is not null && page != except) Tell(page, message);
+    }
+
     // The serializer escapes everything outside ASCII, so the text is a safe script literal.
-    private static void Answer(string? id, object result) =>
-        Objc.Send(view, "evaluateJavaScript:completionHandler:", Objc.String($"__fromHost({JsonSerializer.Serialize(new { id, result }, Program.JsonOptions)})"), 0);
+    private static void Tell(HubPage page, object message) =>
+        Objc.Send(page.View, "evaluateJavaScript:completionHandler:", Objc.String($"__fromHost({JsonSerializer.Serialize(message, Program.JsonOptions)})"), 0);
 
     private static object ChooseFolder(JsonElement args)
     {

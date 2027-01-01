@@ -1,13 +1,27 @@
+using System.Runtime.InteropServices;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 
 // The actions a page of the hub's window may ask for, whichever system draws
-// the window. Folder dialogs and the clipboard belong to the window itself.
+// the window. Folder dialogs belong to the window itself; copy puts a text on
+// the clipboard and says whether that worked.
 internal static partial class Program
 {
-    internal sealed class WindowActions(bool installBusy, Action closeWindow)
+    internal sealed class WindowActions(bool installBusy, Action closeWindow, Func<string, bool> copy)
     {
+        // Nobody has closed this window before.
+        private readonly bool firstRun = !File.Exists(WindowPlacePath);
         private ComponentFeed? catalog;
         private int busy;
+
+        // What the page reads before it draws anything, so that it starts in the
+        // right language and theme. page is "main" or "settings".
+        public string StartScript(string page, string? tab = null) => $"window.HUB_START = {JsonSerializer.Serialize(new
+        {
+            os = Platform.Current.Os, page, tab, systemLanguage = Platform.Current.SystemLanguage, settings = ReadSettings(), environment = Environment()
+        }, JsonOptions)};";
+
+        private object Environment() => new { success = true, installBusy, needsInstall = Platform.Current.NeedsInstall, firstRun };
 
         public object Run(string? action, JsonElement args)
         {
@@ -54,11 +68,20 @@ internal static partial class Program
                 case "restartHub":
                     return RestartIntoInstalledHub();
                 case "environment":
-                    return new { success = true, installBusy, os = Platform.Current.Os, needsInstall = Platform.Current.NeedsInstall };
+                    return Environment();
                 case "readSettings":
                     return new { success = true, settings = ReadSettings() };
                 case "saveSettings":
                     return new { success = true, settings = SaveSettings(args) };
+                case "copyText":
+                    return ReadString(args, "text") is { Length: > 0 and <= 2048 } text ? Copy(text) : ErrorResponse("COPY_INVALID", "Nothing to copy.");
+                case "copyReport":
+                    return Copy(Report());
+                case "openReleases":
+                    Platform.Current.OpenAddress($"https://github.com/{HubRepository}/releases");
+                    return new { success = true };
+                case "removeHub":
+                    return Exclusive(RemoveHub);
             }
 
             if (action is not ("connectFolder" or "installTarget" or "installProduct" or "updateProduct" or "rollback" or "resolveRecovery"))
@@ -81,6 +104,24 @@ internal static partial class Program
             }));
         }
 
+        private object Copy(string text) => copy(text) ? new { success = true } : ErrorResponse("CLIPBOARD_BUSY", "The clipboard is busy.");
+
+        // For a person who asks the author for help: versions, states and the end
+        // of the log. The name of the user does not leave the machine.
+        private string Report()
+        {
+            var logs = Directory.Exists(Env.LogsDir) ? Directory.GetFiles(Env.LogsDir, "hub-*.log").Order().TakeLast(2).SelectMany(File.ReadLines).TakeLast(200) : [];
+            var report = $"""
+                Extension Hub {UpdaterVersion} ({Channel.Name}), {RuntimeInformation.OSDescription}, {RuntimeInformation.OSArchitecture}
+                {JsonSerializer.Serialize(ReadSettings(), ReportOptions)}
+                {JsonSerializer.Serialize(HubStatus(catalog, refresh: false), ReportOptions)}
+
+                {string.Join('\n', logs)}
+                """;
+            // In JSON a path has two backslashes.
+            return report.Replace(Env.UserProfile.Replace(@"\", @"\\"), "~", StringComparison.OrdinalIgnoreCase).Replace(Env.UserProfile, "~", StringComparison.OrdinalIgnoreCase);
+        }
+
         // One long-running hub action at a time; repeated clicks get a clear answer.
         private object Exclusive(Func<object> work)
         {
@@ -100,6 +141,14 @@ internal static partial class Program
             return new { success = true };
         }
 
+        // A copy of the hub removes it, and only once this window has closed.
+        private object RemoveHub()
+        {
+            var result = StartRemoval();
+            if (result.Ok) closeWindow();
+            return WindowResult(result);
+        }
+
         // After a self-update the installed executable is newer than this
         // window's image; start it and close this window.
         private object RestartIntoInstalledHub()
@@ -110,6 +159,12 @@ internal static partial class Program
             closeWindow();
             return new { success = true };
         }
+
+        private static readonly JsonSerializerOptions ReportOptions = new(JsonOptions) { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+        // True when another page of the hub shows something old after this action.
+        internal static bool Changes(string? action, JsonElement args) => action == "status" ? ReadBoolean(args, "refresh")
+            : action is "connectFolder" or "installProduct" or "updateProduct" or "rollback" or "resolveRecovery" or "updateHub" or "dismissComponent";
 
         internal static string? ReadString(JsonElement args, string name) =>
             args.ValueKind == JsonValueKind.Object && args.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
@@ -135,6 +190,8 @@ internal static partial class Program
 
     private static readonly string[] ComponentIds = [.. Products.All.Select(product => product.Id), "player"];
     private static string SettingsPath => Path.Combine(Env.HubStateDir, "settings.json");
+    // Where the window stood; each system writes it in its own form.
+    internal static string WindowPlacePath => Path.Combine(Env.HubStateDir, "window.json");
 
     internal static WindowSettings ReadSettings() => Merge(new WindowSettings(), ReadJson<JsonElement>(SettingsPath));
 

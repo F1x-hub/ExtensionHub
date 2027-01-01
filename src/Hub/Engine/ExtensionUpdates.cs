@@ -775,7 +775,7 @@ internal static partial class Program
         }
         var result = ReadJournal(product).State;
         return result?.Status == "recovery_required"
-            ? EngineResult.Fail(new Problem("RECOVERY_REQUIRED") { Reason = result.ErrorMessage })
+            ? EngineResult.Fail(new Problem("RECOVERY_REQUIRED") { Detail = "failed", Reason = result.ErrorMessage })
             : EngineResult.Done(result);
     }
 

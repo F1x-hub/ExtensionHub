@@ -184,6 +184,29 @@ internal sealed partial class WindowsPlatform
         Program.TryDeleteFile(Path.Combine(Env.Programs, ShortcutName));
         Program.TryDeleteFile(Path.Combine(Env.Programs, OldShortcutName));
     }
+
+    // The main copy lies in the hub's folder. Next to the copy at the old place
+    // are MovieList's own files, which stay.
+    public (string Text, string Path)? RemoveProgram()
+    {
+        for (var attempt = 0; !Program.TryDeleteFile(Env.LegacyExe); attempt++)
+        {
+            if (attempt == 10) return ("host.removed.partly", Env.LegacyExe);
+            Thread.Sleep(500);
+        }
+        return null;
+    }
+
+    public void DeleteAfterExit(string folder)
+    {
+        // The name goes through the environment: cmd never reads it as a command.
+        var start = new ProcessStartInfo("cmd.exe", "/d /c ping -n 4 127.0.0.1 >nul & rmdir /s /q \"%HUB_LEFTOVER%\"")
+        {
+            UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Env.TempFolder
+        };
+        start.Environment["HUB_LEFTOVER"] = folder;
+        Env.Spawn(start);
+    }
 }
 
 internal static partial class Program

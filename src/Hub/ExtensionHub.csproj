@@ -3,6 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>$(HubFramework)</TargetFramework>
     <UseWindowsForms Condition="'$(HubMac)' != 'true'">true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks Condition="'$(HubMac)' == 'true'">true</AllowUnsafeBlocks>
@@ -47,9 +48,7 @@
     </ItemGroup>
   </Target>
   <ItemGroup>
-    <EmbeddedResource Include="Hub\*.*" LogicalName="hub/%(Filename)%(Extension)" Condition="'$(HubMac)' != 'true'" />
-    <!-- A plain page of its own until the designed window is built for both systems. -->
-    <EmbeddedResource Include="Platform\Mac\Page\*.*" LogicalName="hub/%(Filename)%(Extension)" Condition="'$(HubMac)' == 'true'" />
+    <EmbeddedResource Include="Hub\*.*" LogicalName="hub/%(Filename)%(Extension)" />
     <!-- Public verification keys, one file per key: Keys/<owner>-<n>.pem. The
          owner is a product id or "hub"; the file name without .pem is the keyId. -->
     <EmbeddedResource Include="Keys\*.pem" LogicalName="keys/%(Filename).pem" Condition="'$(HubChannel)' != 'test'" />

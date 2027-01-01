@@ -3,6 +3,10 @@ using System.Runtime.InteropServices;
 [StructLayout(LayoutKind.Sequential)]
 internal readonly record struct Rect(double X, double Y, double Width, double Height);
 
+// A point or a size.
+[StructLayout(LayoutKind.Sequential)]
+internal readonly record struct Pair(double X, double Y);
+
 // objc_msgSend with the exact signatures the window uses; a wrong one ends the
 // process without an exception.
 internal static class Objc
@@ -30,6 +34,10 @@ internal static class Objc
     [DllImport(Library, EntryPoint = "objc_msgSend")] private static extern IntPtr CallResponse(IntPtr self, IntPtr selector, IntPtr url, nint status, IntPtr version, IntPtr headers);
     [DllImport(Library, EntryPoint = "objc_msgSend")] private static extern IntPtr CallData(IntPtr self, IntPtr selector, IntPtr bytes, nuint length);
 
+    [DllImport(Library, EntryPoint = "objc_msgSend")] private static extern IntPtr CallPair(IntPtr self, IntPtr selector, Pair a);
+    [DllImport(Library, EntryPoint = "objc_msgSend")] private static extern IntPtr CallFrame(IntPtr self, IntPtr selector, Rect frame, byte display);
+    [DllImport(Library, EntryPoint = "objc_msgSend")] private static extern byte CallTrash(IntPtr self, IntPtr selector, IntPtr url, IntPtr result, IntPtr error);
+
     public static IntPtr Class(string name)
     {
         var found = objc_getClass(name);
@@ -44,6 +52,9 @@ internal static class Objc
     public static IntPtr Send(IntPtr self, string selector, IntPtr a, IntPtr b, IntPtr c) => Call(self, Selector(selector), a, b, c);
     public static void SendInteger(IntPtr self, string selector, nint value) => Call(self, Selector(selector), value);
     public static void SendBool(IntPtr self, string selector, bool value) => CallBool(self, Selector(selector), value ? (byte)1 : (byte)0);
+    public static bool Ask(IntPtr self, string selector) => (Send(self, selector) & 0xff) != 0;
+    public static IntPtr SendPair(IntPtr self, string selector, Pair value) => CallPair(self, Selector(selector), value);
+    public static void SendFrame(IntPtr window, Rect frame) => CallFrame(window, Selector("setFrame:display:"), frame, 1);
     public static void SendPerform(IntPtr self, string selector, IntPtr a, IntPtr b, bool wait) => CallPerform(self, Selector(selector), a, b, wait ? (byte)1 : (byte)0);
     public static void SendWrite(IntPtr data, string path) => CallWrite(data, Selector("writeToFile:atomically:"), String(path), 1);
     public static IntPtr SendData(IntPtr self, string selector, IntPtr bytes, nuint length) => CallData(self, Selector(selector), bytes, length);
@@ -61,6 +72,24 @@ internal static class Objc
         var bytes = Marshal.StringToCoTaskMemUTF8(text);
         try { return Send(Class("NSString"), "stringWithUTF8String:", bytes); }
         finally { Marshal.FreeCoTaskMem(bytes); }
+    }
+
+    // ---- without a window ----
+
+    private static void LoadFoundation() => NativeLibrary.Load("/System/Library/Frameworks/Foundation.framework/Foundation");
+
+    // The language chosen for the system, whatever languages the app names.
+    public static string PreferredLanguage()
+    {
+        LoadFoundation();
+        return Text(Send(Send(Class("NSLocale"), "preferredLanguages"), "firstObject"));
+    }
+
+    public static bool MoveToTrash(string path)
+    {
+        LoadFoundation();
+        var url = Send(Class("NSURL"), "fileURLWithPath:", String(path));
+        return CallTrash(Send(Class("NSFileManager"), "defaultManager"), Selector("trashItemAtURL:resultingItemURL:error:"), url, 0, 0) != 0;
     }
 
     public static string Text(IntPtr text) => text == 0 ? "" : Marshal.PtrToStringUTF8(Send(text, "UTF8String")) ?? "";

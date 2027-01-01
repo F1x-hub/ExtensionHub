@@ -32,7 +32,6 @@ internal static partial class Program
             products.Add(new
             {
                 id = product.Id,
-                name = product.Name.Russian,
                 connected = config is not null,
                 configured = config is not null && IsConfiguredExtension(product, config),
                 registered = config is not null && IsRegisteredEverywhere(product, hubExecutable),
@@ -73,9 +72,6 @@ internal static partial class Program
         var self = ReadSelfUpdate();
         var installedHub = InstalledHubVersion();
         var hubLatest = hubFeed.Metadata?.Version;
-        var suite = Platform.Current.ReadPlayer();
-        ComponentDescriptor? suiteDescriptor = null;
-        catalog?.Catalog?.Components.TryGetValue("mediaPlayerSuite", out suiteDescriptor);
         return new
         {
             success = true,
@@ -99,15 +95,24 @@ internal static partial class Program
                 }
             },
             products,
-            player = new
-            {
-                suite.Installed, suite.LayoutValid, suite.InstallPath, suite.Version, suite.Status,
-                suite.BrokerAvailable, suite.Running, suite.Ready, suite.ServiceStatus, suite.Port,
-                latestVersion = suiteDescriptor?.Version,
-                needsFullSetup = RequiresFullSuiteSetup(suite),
-                catalogError = catalog?.Error,
-                operation = ReadComponentOperation() is { ComponentId: "mediaPlayerSuite" } operation ? operation : null
-            }
+            // Missing where no extension of this hub has a player.
+            player = Products.All.Any(product => product.HasComponents) ? PlayerStatus(catalog) : null
+        };
+    }
+
+    private static object PlayerStatus(ComponentFeed? catalog)
+    {
+        var suite = Platform.Current.ReadPlayer();
+        ComponentDescriptor? latest = null;
+        catalog?.Catalog?.Components.TryGetValue("mediaPlayerSuite", out latest);
+        return new
+        {
+            suite.Installed, suite.LayoutValid, suite.InstallPath, suite.Version, suite.Status,
+            suite.BrokerAvailable, suite.Running, suite.Ready, suite.ServiceStatus, suite.Port,
+            latestVersion = latest?.Version,
+            needsFullSetup = RequiresFullSuiteSetup(suite),
+            catalogError = catalog?.Error,
+            operation = ReadComponentOperation() is { ComponentId: "mediaPlayerSuite" } operation ? operation : null
         };
     }
 
@@ -117,8 +122,6 @@ internal static partial class Program
         {
             success = false,
             errorCode = result.Code ?? "HUB_ACTION_FAILED",
-            // The Russian sentence, for the present page; the values are for a page with its own texts.
-            error = result.Message ?? "",
             detail = result.Problem?.Detail,
             path = result.Problem?.Path,
             productId = result.Problem?.ProductId,
@@ -134,8 +137,8 @@ internal static partial class Program
 
     internal static object OpenKnownFolder(string? target)
     {
-        var path = target == "player"
-            ? Platform.Current.ReadPlayer().InstallPath
+        var path = target == "logs" ? Env.LogsDir
+            : target == "player" ? Platform.Current.ReadPlayer().InstallPath
             : Products.Find(target) is { } product ? LoadConfig(product)?.ExtensionPath : null;
         if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
             return ErrorResponse("FOLDER_UNAVAILABLE", "The folder does not exist.");

@@ -247,17 +247,7 @@ internal static partial class Program
     {
         using var locks = TakeEverything(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
         if (!locks.Held) return EngineResult.Fail(new Problem("UPDATE_IN_PROGRESS"));
-        foreach (var product in Products.All)
-        {
-            var read = ReadJournal(product);
-            if (read.Unreadable || IsReplacingNow(read.State) || read.State?.Status == "recovery_required")
-                return EngineResult.Fail(new Problem("PRODUCT_BUSY") { Detail = "product", ProductId = product.Id });
-        }
-        var self = ReadSelfUpdate();
-        var component = ReadComponentOperation();
-        if (IsSelfUpdateRunning(self) || self?.Status == "recovery_required" || IsComponentOperationRunning(component))
-            return EngineResult.Fail(new Problem("PRODUCT_BUSY"));
-
+        if (UnfinishedWork() is { } unfinished) return EngineResult.Fail(unfinished);
         foreach (var product in Products.All)
         {
             Platform.Current.Unregister(product);
@@ -266,5 +256,19 @@ internal static partial class Program
         Platform.Current.RemoveHubTraces();
         HubLog.Write("uninstall");
         return EngineResult.Done();
+    }
+
+    // What only this hub can finish. The caller holds every lock.
+    private static Problem? UnfinishedWork()
+    {
+        foreach (var product in Products.All)
+        {
+            var read = ReadJournal(product);
+            if (read.Unreadable || IsReplacingNow(read.State) || read.State?.Status == "recovery_required")
+                return new Problem("PRODUCT_BUSY") { Detail = "product", ProductId = product.Id };
+        }
+        var self = ReadSelfUpdate();
+        return IsSelfUpdateRunning(self) || self?.Status == "recovery_required" || IsComponentOperationRunning(ReadComponentOperation())
+            ? new Problem("PRODUCT_BUSY") : null;
     }
 }

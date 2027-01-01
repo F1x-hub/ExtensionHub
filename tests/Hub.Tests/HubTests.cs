@@ -62,8 +62,11 @@ internal static partial class HubTests
             ("hub self-update through the MovieList catalog", SelfUpdateFromCatalog),
             ("MovieList: the media player through v2", PlayerThroughV2),
             ("settings of the window", WindowSettings),
-            ("refusals: codes, values and Russian texts", RefusalTexts),
-            ("window status: names, browsers and the age of the answer", WindowStatus),
+            ("refusals: codes, values and texts", RefusalTexts),
+            ("window status: browsers and the age of the answer", WindowStatus),
+            ("texts of the window and of the host", WindowTexts),
+            ("the start of the page, the report, the logs", WindowStart),
+            ("removing the hub", RemovalChecks),
 #if HUB_MAC
             ..MacTests,
 #else
@@ -784,6 +787,11 @@ internal static partial class HubTests
             StartedAt = world.Env.Now(), LastProgressAt = world.Env.Now(), ProductId = binder.Id, RecoveryPath = copy
         });
         Check(File.Exists(journal + ".bak"), "the journal keeps a backup");
+        // The window reads the journal at the moment the updater writes it.
+        var reader = new FileStream(journal, FileMode.Open, FileAccess.Read, FileShare.Read);
+        _ = Task.Delay(300).ContinueWith(_ => reader.Dispose());
+        Program.WriteJournal(journal, Program.ReadJson<Program.OperationState>(journal)!);
+        Same("replacing", Journal(binder).Status, "a journal is written while someone reads it");
         // The executor died after it moved the folder away.
         Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
         Directory.Move(world.Folder(binder), copy);

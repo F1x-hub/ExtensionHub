@@ -150,6 +150,7 @@ internal sealed class TestWorld : IDisposable
             Documents = Path.Combine(profile, "Documents"),
             Downloads = Path.Combine(profile, "Downloads"),
             ProcessPath = process,
+            TempFolder = Path.Combine(Root, "temp"),
             NameTag = ".test" + Guid.NewGuid().ToString("N")[..8],
             KeyOverride = keys
         };

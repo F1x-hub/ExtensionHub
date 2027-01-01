@@ -1,6 +1,7 @@
 # Extension Hub
 
-A Windows updater for Chrome extensions that are installed unpacked. One program
+A Windows updater for Chrome extensions that are installed unpacked (a version for
+macOS is being built, see [docs/macos.md](docs/macos.md)). One program
 serves several extensions: it replaces an extension folder with a signed release,
 rolls back when the replacement is interrupted or when the user asks, and updates
 itself.
@@ -220,6 +221,26 @@ publishes its build folder as a test release. Starting the test hub's window
 (`artifacts\test-channel\publish\ExtensionHub.exe`) installs the test hub into
 `ExtensionHub-Test` and registers its two hosts; `--uninstall` removes them.
 
+### On a Mac
+
+```
+npm ci --prefix client && npm run build --prefix client
+node tools/mac-test/kit.mjs --out <new folder>
+```
+
+builds a test app and a zip for one person who has a Mac and nothing of ours: a
+test hub there reads its feeds from files inside the app instead of
+`127.0.0.1:47613`. The app carries two signed test releases (hub 2.1.1 with test
+extension 0.1.0, then hub 2.1.2 with 0.1.1), and the menu «Проверка» of the test
+app switches to the second. Only the transport is replaced
+(`src/Hub/Platform/Mac/TestKit.cs`, compiled into the test channel only): the
+signatures, hashes and addresses are checked as always. The keys are made on the
+building machine and only their public halves leave it. `tools/mac-test/run.mjs`
+walks the whole way from the install to the removal on a GitHub runner, with
+pictures of the windows in both languages and themes;
+`tools/mac-test/mac-test.yml` is its workflow, active only on the branch
+`mac-probe`.
+
 ## Releases
 
 A tag `vX.Y.Z` on `main` starts `.github/workflows/release.yml`:
@@ -295,11 +316,12 @@ refuse, and `smoke.mjs`.
 | `src/Hub/Core` | product table, build channel, locks, storage, folder rules, archives, feeds, work log |
 | `src/Hub/Engine` | journals and the replacement of an extension folder |
 | `src/Hub/Protocol` | native messaging: v1 for MovieList, v2 for every product |
-| `src/Hub/Self` | installation, migration from hubs 1.x, self-update, uninstall |
+| `src/Hub/Self` | installation, migration from hubs 1.x, self-update, uninstall, the removal from the window (`Removal.cs`) |
 | `src/Hub/Components` | MovieList media player updates as in 1.2.2, and the catalog and player state for protocol v2 (`ComponentFeed.cs`) |
-| `src/Hub/Window`, `src/Hub/Hub` | the hub window and its page |
+| `src/Hub/Window`, `src/Hub/Hub` | the hub window and its page; `WindowActions.cs` holds the actions both systems share, `texts.js` every text in Russian and English, which `Texts.cs` reads for native dialogs and menus |
+| `src/Hub/Platform` | everything Windows and macOS do differently: `IPlatform.cs`, `Windows/`, `Mac/` |
 | `src/Hub/Keys` | public verification keys, `<owner>-<n>.pem`; `src/Hub/Keys.Test` holds those of a test hub and is not in git |
-| `tests/Hub.Tests` | `LegacyChecks.cs` (the checks of 1.2.2), `HubTests.cs` (hub 2), `PlayerChecks.cs` (the media player over v2), `ClientContract.cs` (the client scenarios), `ChannelChecks.cs` (the names of each channel) |
+| `tests/Hub.Tests` | `LegacyChecks.cs` (the checks of 1.2.2), `HubTests.cs` (hub 2), `PlayerChecks.cs` (the media player over v2), `ClientContract.cs` (the client scenarios), `ChannelChecks.cs` (the names of each channel), `WindowChecks.cs` (settings, refusal codes and texts), `MacChecks.cs` (macOS only) |
 | `client/src` | the client: `client.ts` (schedule and decisions), `bridge.ts` (requests to the hub), `store.ts`, `pages.ts`, `platform.ts`, `types.ts` |
 | `client/test` | client tests, the fake browser and the fake hub |
 | `client/example` | a sample product, compiled against the built types |
@@ -308,6 +330,8 @@ refuse, and `smoke.mjs`.
 | `tools` | the recorder and checker of those fixtures, the window preview |
 | `tools/release` | the release build, the check of the published file, `hub.json` and `hub.lock.json`, signing and verification; Node built-ins only |
 | `tools/test-channel` | test keys, the feed server, the publisher of test releases, the test extension, the smoke test |
+| `tools/mac-probe`, `tools/mac-test` | what was asked of macOS before the Mac hub was written; the test app, the kit and the whole run of the Mac hub |
+| `docs` | `macos.md`: research and decisions for macOS; `design/`: the window as it was approved and what differs in the built one |
 | `.github/workflows` | `ci.yml` and `release.yml` |
 
 ## Command line
@@ -319,6 +343,7 @@ refuse, and `smoke.mjs`.
 | `--execute <product> <id>` | replaces a folder for a journaled update |
 | `--recover <product> <id>` | finishes or undoes an interrupted update at logon |
 | `--self-update <id>` | replaces the hub's own files; runs from a temporary copy |
+| `--remove <id>` | removes the hub after "Remove hub…" in its settings; runs from a temporary copy |
 | `--migrate` | moves registrations from a hub 1.x to this hub |
 | `--uninstall [--quiet]` | removes registrations, shortcuts and logon entries; extension folders and state stay |
 
@@ -328,7 +353,8 @@ kept for seven days, without signatures, proofs or query strings.
 
 ## Commands
 
-.NET 10 SDK, Windows.
+.NET 10 SDK, Windows. On a Mac the same projects build the Mac hub;
+`-p:HubRuntime=osx-arm64` compiles it on Windows too, but does not run it.
 
 ```
 node tools/release/build.mjs --out <new folder>
@@ -351,10 +377,10 @@ v1 case; the differences a hub 2 is allowed are listed with their reasons in
 `contracts/movielist-v1/hub2-differences.json`. See
 `contracts/movielist-v1/README.md`.
 
-The last command serves the page of the hub window with canned answers instead of
-the host, for looking at it in a browser: `http://127.0.0.1:3291/?state=idle`
-(`first`, `empty`, `updates`, `working`, `trouble`, `expired`, `rolledback`,
-`selfupdate`).
+The last command serves the page of the hub window with a pretend host, for
+looking at it in a browser. `http://127.0.0.1:3291/` lists every state for both
+systems and languages, also those that are hard to reach in a real hub; the
+address takes `state`, `os`, `lang` and `theme`.
 
 The client is built and tested with Node.js 24:
 
@@ -410,6 +436,14 @@ the test key and Chrome 159 with a clean profile:
   through its own folder dialog. The folder above them, an empty one and one with
   other files give Chrome's missing manifest error.
 
+The window of `docs/design` was walked through the same day in the real WebView2
+window of a test hub at 125 % scaling, with Chrome 159 and a clean profile: the
+install with a refused and an accepted folder, the extension that confirms
+itself, an update from the window, rollback, hiding, order, every setting,
+languages and themes, the keyboard, the smallest size, closing and opening, the
+hub's own update, and its removal. Other scalings were looked at in the preview
+only.
+
 Not checked live:
 
 - Everything about hubs 1.x in the field: a 1.2.x hub replacing itself with
@@ -418,13 +452,17 @@ Not checked live:
   `MovieListSetup.exe` after the migration. The test channel cannot repeat
   them (a 1.x hub uses the real names); they are covered by `tests/Hub.Tests`
   and `contracts/movielist-v1` only and need a clean Windows (Windows Sandbox).
-- Updates in real Chrome (Chrome 157 does not load an extension from
-  `--load-extension`), two profiles with one folder, a power cut in the middle of a replacement,
+- Two profiles with one folder, a power cut in the middle of a replacement,
   two products updating in the same minute, the rollback of a broken build,
   Windows Defender and SmartScreen with the unsigned file.
 
 ## Not there yet
 
+- macOS: the core works on GitHub's Macs (see `docs/macos.md`, "What is built");
+  the release files and the links in the extensions do not exist, and no ordinary
+  Mac has run it.
+- Automatic updates have no switch in the window: each extension has its own, and
+  the hub does not know it.
 - MovieList still talks protocol v1 through its own `UpdateService.js` until
   its release with the shared client (which needs hub 2.1.0); until then the
   shared client is used by Binder only.

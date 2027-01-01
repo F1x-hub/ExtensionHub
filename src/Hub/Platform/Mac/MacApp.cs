@@ -152,6 +152,17 @@ internal sealed partial class MacPlatform
     public void EnsureInstalledCopy() { }
     public void RemoveHubTraces() { }
 
+    // To the Trash, as a person would. macOS may refuse that too.
+    public (string Text, string Path)? RemoveProgram() =>
+        !Directory.Exists(Env.MainApp) || Objc.MoveToTrash(Env.MainApp) ? null : ("host.removed.byHand", Env.MainApp);
+
+    public void DeleteAfterExit(string folder)
+    {
+        var start = new ProcessStartInfo("/bin/sh");
+        foreach (var argument in new[] { "-c", "sleep 3; rm -rf \"$0\"", folder }) start.ArgumentList.Add(argument);
+        Env.Spawn(start);
+    }
+
     public Version? ReadHubVersion(string? executable)
     {
         if (executable is null) return null;

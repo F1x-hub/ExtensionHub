@@ -1,8 +1,9 @@
 # Extension Hub: working rules
 
 Extension Hub updates the unpacked browser extensions Binder and MovieList on
-Windows. `README.md` describes how it works; this file is what must not be
-broken while changing it.
+Windows; the version for macOS is being built and is not released.
+`README.md` describes how it works, `docs/macos.md` what macOS changes; this
+file is what must not be broken while changing it.
 
 ## One version everywhere
 
@@ -36,6 +37,34 @@ What follows from it here:
   permanent. A new signing key gets the next number (`hub-2`); an existing key
   file is never replaced (`tools/release/make-key.mjs` refuses).
 
+## Two systems
+
+- What Windows and macOS do differently is behind `IPlatform`
+  (`src/Hub/Platform`): `Windows/` or `Mac/` goes into a build, never both.
+  The rest of the hub does not call a system and does not ask which one it is.
+- On a Mac the hub may be refused anything (App Management, private data). A
+  refusal is a result with its own code and a way out, not an exception, and a
+  refused version is not tried again without the button.
+- Every copy of the hub's app on a Mac goes through `MacPlatform.CopyFolder` or
+  `UnpackHub`: a hub started by a browser puts a quarantine mark on every file
+  it writes, and macOS does not run a marked app.
+- A green run on a GitHub Mac says that the code is right. It never proves that
+  an ordinary Mac allows a registration or a self-update: those machines guard
+  nothing.
+
+## The window
+
+- `src/Hub/Hub` is one page for both systems, without a framework or anything from
+  the network. `docs/design/README.md` is what the owner approved: a change of
+  how it looks or works starts there.
+- Every word a person reads is in `texts.js`, in Russian and English, also the
+  words of the native dialogs and menus (`Window/Texts.cs` reads that file). The
+  host answers the page with codes and values, never with sentences.
+- Protocols v1 and v2 keep their Russian sentences (`Problems.Russian`): released
+  extensions show them.
+- No setting is shown before it does something. Automatic updates per component
+  have no switch until the client obeys it.
+
 ## Keys
 
 - `src/Hub/Keys/*.pem` are public keys and are built into the hub. Private
@@ -57,12 +86,15 @@ What follows from it here:
   test channel (`-p:HubChannel=test`, see README): it shares no name with the
   release hub and lives in `%LOCALAPPDATA%\ExtensionHub-Test`. Remove it with
   `ExtensionHub.exe --uninstall` of the test build when done.
+- On a Mac the same: `tools/mac-test/kit.mjs` builds a test app with its own
+  name, folders, hosts and keys made on that machine.
 
 ## Commands
 
 ```
 node tools/release/build.mjs --out <new folder>     the whole release build with every check
 dotnet run --project tests/Hub.Tests/Hub.Tests.csproj --configuration Release
+dotnet build tests/Hub.Tests/Hub.Tests.csproj -c Release -p:HubRuntime=osx-arm64     compiles the Mac hub and its tests anywhere
 npm test            in client/
 npm run verify      in client/: builds client/dist and checks it against the example
 ```
@@ -75,4 +107,4 @@ environment of the workflow.
 ## Writing
 
 Code comments, documents and commit messages in this repository are in English.
-The window of the hub speaks Russian.
+The window of the hub speaks Russian and English.

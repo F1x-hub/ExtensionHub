@@ -17,6 +17,7 @@ internal sealed partial class HubEnvironment
     public string Documents { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
     public string? Downloads { get; init; } = Platform.Current.DownloadsFolder;
     public string ProcessPath { get; init; } = Environment.ProcessPath ?? "";
+    public string TempFolder { get; init; } = Platform.Current.RealPath(Path.GetTempPath());
 
     // Appended to mutex and pipe names. Empty in a release hub.
     public string NameTag { get; init; } = Channel.NameTag;

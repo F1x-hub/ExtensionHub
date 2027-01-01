@@ -23,8 +23,6 @@
     <EmbeddedResource Include="page\probe.html" LogicalName="probe/index.html" />
     <EmbeddedResource Include="page\probe.js" LogicalName="probe/probe.js" />
     <!-- The real page of the hub, unchanged: it must load in WKWebView as it is. -->
-    <EmbeddedResource Include="..\..\src\Hub\Hub\index.html" LogicalName="hub/index.html" />
-    <EmbeddedResource Include="..\..\src\Hub\Hub\hub.css" LogicalName="hub/hub.css" />
-    <EmbeddedResource Include="..\..\src\Hub\Hub\hub.js" LogicalName="hub/hub.js" />
+    <EmbeddedResource Include="..\..\src\Hub\Hub\*.*" LogicalName="hub/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

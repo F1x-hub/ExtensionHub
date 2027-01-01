@@ -11,6 +11,7 @@ internal sealed partial class WindowsPlatform : IPlatform
     public string UserId { get; } = WindowsIdentity.GetCurrent().User!.Value;
 
     public string Os => "windows";
+    public string SystemLanguage => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
 
     // ---- files ----
 
@@ -43,8 +44,15 @@ internal sealed partial class WindowsPlatform : IPlatform
 
     public void ReplaceFile(string temporary, string path)
     {
-        if (!MoveFileEx(temporary, path, MoveFileReplaceExisting | MoveFileWriteThrough))
-            throw new IOException($"Could not write {Path.GetFileName(path)}.", new Win32Exception(Marshal.GetLastWin32Error()));
+        // Windows refuses while anyone reads the file, and the window, the host
+        // and the updater read each other's state all the time.
+        for (var attempt = 0; !MoveFileEx(temporary, path, MoveFileReplaceExisting | MoveFileWriteThrough); attempt++)
+        {
+            var error = Marshal.GetLastWin32Error();
+            if (attempt == 20 || error is not (ErrorAccessDenied or ErrorSharingViolation))
+                throw new IOException($"Could not write {Path.GetFileName(path)}.", new Win32Exception(error));
+            Thread.Sleep(50);
+        }
     }
 
     public void ReplaceFolder(string next, string live, string old)
@@ -74,6 +82,8 @@ internal sealed partial class WindowsPlatform : IPlatform
         new DirectoryInfo(path).SetAccessControl(security);
     }
 
+    private const int ErrorAccessDenied = 5;
+    private const int ErrorSharingViolation = 32;
     private const int MoveFileReplaceExisting = 0x1;
     private const int MoveFileWriteThrough = 0x8;
 
@@ -198,6 +208,8 @@ internal sealed partial class WindowsPlatform : IPlatform
 
     public void OpenFolder(string path) =>
         Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = false, ArgumentList = { path } })?.Dispose();
+
+    public void OpenAddress(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
 
     // ShellExecute has no handler for chrome:// addresses, so the browser
     // itself is started with the page as its argument.

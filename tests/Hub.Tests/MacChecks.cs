@@ -310,7 +310,7 @@ internal static partial class HubTests
         Check(!Directory.Exists(env.MainApp), "and installs nothing by itself");
 
         var closed = false;
-        var window = new Program.WindowActions(false, () => closed = true);
+        var window = new Program.WindowActions(false, () => closed = true, _ => true);
         var answer = JsonSerializer.SerializeToElement(window.Run("installHub", default));
         Same(true, Flag(answer, "success"), "the button: " + answer);
         Same(Program.UpdaterVersion, VersionOf(env.MainApp), "the app is in ~/Applications");

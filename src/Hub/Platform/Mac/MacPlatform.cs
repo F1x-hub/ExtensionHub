@@ -11,6 +11,7 @@ internal sealed partial class MacPlatform : IPlatform
 
     public string UserId { get; } = Native.getuid().ToString(CultureInfo.InvariantCulture);
     public string Os => "macos";
+    public string SystemLanguage { get; } = Objc.PreferredLanguage().Split('-')[0];
 
     // ---- files ----
 
@@ -252,6 +253,8 @@ internal sealed partial class MacPlatform : IPlatform
         if (path.EndsWith(".app", StringComparison.Ordinal)) Open("-R", path);
         else Open(path);
     }
+
+    public void OpenAddress(string url) => Open(url);
 
     public bool OpenExtensionsPage(string? browser)
     {

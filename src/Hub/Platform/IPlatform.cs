@@ -11,6 +11,8 @@ internal interface IPlatform
     string? DownloadsFolder { get; }
     // "windows" or "macos", for the page.
     string Os { get; }
+    // The language the person reads the system in: "ru", "en"...
+    string SystemLanguage { get; }
 
     // ---- files ----
 
@@ -78,6 +80,11 @@ internal interface IPlatform
     void ReplaceHub(string candidate, string work, string version);
     void OpenHub(bool afterUpdate);
     void RemoveHubTraces();
+    // Removes the program itself, except what lies in the hub's folder. Null
+    // when it is gone; otherwise the text that says so and what to show.
+    (string Text, string Path)? RemoveProgram();
+    // Deletes a folder this process runs from, once it has ended.
+    void DeleteAfterExit(string folder);
 
     // ---- the media player ----
 
@@ -92,6 +99,7 @@ internal interface IPlatform
     void ShowMessage(string text, bool warning);
     void OpenFolder(string path);
     bool OpenExtensionsPage(string? browser);
+    void OpenAddress(string url);
 }
 
 internal static class Platform

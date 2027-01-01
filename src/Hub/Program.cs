@@ -55,13 +55,16 @@ internal static partial class Program
             var result = Uninstall();
             if (!args.Any(arg => Is(arg, "--quiet")))
             {
-                Platform.Current.ShowMessage(
-                    result.Ok
-                        ? "Extension Hub больше не запускается браузером. Папки расширений и их настройки остались на месте."
-                        : result.Message!,
-                    warning: !result.Ok);
+                var texts = new Texts();
+                Platform.Current.ShowMessage(result.Ok ? texts["host.uninstalled"] : texts.Get("host.removeFailed", ("reason", texts.Reason(result.Problem!))), warning: !result.Ok);
             }
             return result.Ok ? 0 : 2;
+        }
+
+        if (Is(mode, "--remove"))
+        {
+            HubLog.Start("remove");
+            return args.Length == 2 && Guid.TryParse(args[1], out var removal) ? ExecuteRemoval(removal.ToString("D")) : 1;
         }
 
         if (args.Length == 0 || args.Any(arg => Is(arg, "--setup")))
@@ -83,7 +86,7 @@ internal static partial class Program
             if (!window.Held)
             {
                 if (!SingleInstance.Send("show"))
-                    Platform.Current.ShowMessage("Extension Hub уже открыт.", warning: false);
+                    Platform.Current.ShowMessage(new Texts()["host.running"], warning: false);
                 return 0;
             }
             var outcome = EnsureInstalled();
