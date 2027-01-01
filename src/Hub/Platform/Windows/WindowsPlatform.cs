@@ -203,8 +203,13 @@ internal sealed partial class WindowsPlatform : IPlatform
         return 0;
     }
 
-    public void ShowMessage(string text, bool warning) =>
+    public void ShowMessage(string text, bool warning)
+    {
+        // Also where no window was opened before: the copy that removes the hub.
+        Application.EnableVisualStyles();
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         MessageBox.Show(text, "Extension Hub", MessageBoxButtons.OK, warning ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+    }
 
     public void OpenFolder(string path) =>
         Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = false, ArgumentList = { path } })?.Dispose();

@@ -189,6 +189,9 @@ internal sealed partial class WindowsPlatform
     // are MovieList's own files, which stay.
     public (string Text, string Path)? RemoveProgram()
     {
+        // The browser of the window ends a moment after it and holds this file until then.
+        var browser = Path.Combine(Env.WebViewDir, "EBWebView", "lockfile");
+        for (var attempt = 0; attempt < 40 && File.Exists(browser); attempt++) Thread.Sleep(250);
         for (var attempt = 0; !Program.TryDeleteFile(Env.LegacyExe); attempt++)
         {
             if (attempt == 10) return ("host.removed.partly", Env.LegacyExe);

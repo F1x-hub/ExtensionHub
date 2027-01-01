@@ -422,6 +422,13 @@ async function showAgain() {
   await menu(`${t('mac.file')}/${t('mac.closeWindow')}`);
 }
 
+/** Quit in the menu, if the hub is open. */
+async function quit() {
+  if ((await windows()).length === 0) return;
+  give('menu', `Extension Hub/${t('mac.quit')}`);
+  await until('the hub ends', async () => (await windows()).length === 0);
+}
+
 /** The window comes back as large as it was, after Quit in the menu. */
 async function quitAndOpen() {
   const size = () => page('return [innerWidth, innerHeight]');
@@ -429,8 +436,7 @@ async function quitAndOpen() {
   await menu(`${t('mac.window')}/${t('mac.zoom')}`);
   const zoomed = await until('another size', async () => { const now = await size(); return String(now) !== String(first) && now; });
   await pause(1000);
-  give('menu', `Extension Hub/${t('mac.quit')}`);
-  await until('the hub ends', async () => (await windows()).length === 0);
+  await quit();
   await run('/usr/bin/open', ['-n', installed]);
   await until('the hub is open', async () => (await status()).success);
   const again = await size();
@@ -579,7 +585,7 @@ setTimeout(async () => {
 
 /** Back to hub 2.1.1, then the button of the extension: the worker descends from Chrome. */
 async function selfUpdateByExtension() {
-  for (const { pid } of await windows()) process.kill(pid);
+  await quit();
   renameSync(installed, join(work, 'hub-2.1.2.app'));
   await run('/usr/bin/ditto', [join(kit, 'parts', 'first', APP), installed]);
   renameSync(join(hubRoot, 'selfupdate', 'operation.json'), join(work, 'operation.json'));
@@ -599,11 +605,13 @@ async function selfUpdateByExtension() {
 
 /** Removing comes last: a copy of the hub does it after the window has closed. */
 async function remove() {
-  for (const { pid } of await windows()) process.kill(pid);
+  await quit();
   await run('/usr/bin/open', ['-n', installed]);
   await until('the hub is open', async () => (await status()).success);
   const release = wholeRelease();
-  const known = readdirSync(join(hubRoot, 'products', 'binder')).sort();
+  // The updaters killed above left unfinished copies of the journal; the hub clears them away.
+  const state = () => readdirSync(join(hubRoot, 'products', 'binder')).filter((name) => !name.includes('.tmp-')).sort();
+  const known = state();
   await menu(`Extension Hub/${t('mac.about')}`);
   await press('remove', { settings: true });
   await pause(500);
@@ -628,7 +636,7 @@ async function remove() {
   const manifests = BROWSERS.filter(({ data }) => existsSync(join(data, 'NativeMessagingHosts', `${HOST}.json`)));
   expect(manifests.length === 0, 'remove.browsers-forget-it', `${manifests.length} manifests left`);
   expect(wholeRelease() === release, 'remove.extension-stays', `${binder.replace(home, '~')}: ${wholeRelease()}`);
-  expect(JSON.stringify(readdirSync(join(hubRoot, 'products', 'binder')).sort()) === JSON.stringify(known), 'remove.state-stays', known);
+  expect(JSON.stringify(state()) === JSON.stringify(known), 'remove.state-stays', known);
   const copies = () => readdirSync(realpathSync(tmpdir())).filter((name) => name.startsWith('ExtensionHub-remove-'));
   await until('the copy deletes itself', () => copies().length === 0, 15_000).catch(() => {});
   expect(copies().length === 0, 'remove.leaves-no-copy', copies());
@@ -663,8 +671,24 @@ try {
   console.log(`The window said: ${await shown('#app').catch((problem) => problem.message)}`);
   await run('/usr/sbin/screencapture', ['-x', join(out, 'screen.png')], 20_000);
 }
+await crashes();
 for (const { pid } of await processes('Contents/MacOS/ExtensionHub')) try { process.kill(pid); } catch { /* ended by itself */ }
 finish();
+
+/** macOS writes a report about every program that ended by itself in a wrong way. */
+async function crashes() {
+  await pause(5000);
+  const folder = join(home, 'Library', 'Logs', 'DiagnosticReports');
+  const reports = existsSync(folder) ? readdirSync(folder).filter((name) => /^(ExtensionHub|worker)/.test(name) && name.endsWith('.ips')) : [];
+  const stories = reports.map((name) => {
+    cpSync(join(folder, name), join(out, name));
+    const text = readFileSync(join(folder, name), 'utf8');
+    const report = JSON.parse(text.slice(text.indexOf('\n')));
+    const frames = (report.threads?.[report.faultingThread]?.frames ?? []).slice(0, 14).map(({ imageIndex, symbol }) => `${report.usedImages[imageIndex]?.name}!${symbol ?? '?'}`);
+    return `${report.captureTime} started ${report.procLaunch}: ${report.exception?.type} ${report.termination?.indicator}; ${frames.join(' < ')}`;
+  });
+  expect(stories.length === 0, 'run.nothing-crashed', stories.join('\n'));
+}
 
 function finish() {
   if (existsSync(join(hubRoot, 'logs'))) cpSync(join(hubRoot, 'logs'), join(out, 'logs'), { recursive: true });
