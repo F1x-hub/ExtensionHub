@@ -314,6 +314,18 @@ const manifestText = (app, extension) => JSON.stringify({
   name: HOST, description: 'Extension Hub macOS probe', path: executableOf(app), type: 'stdio', allowed_origins: [`chrome-extension://${extension}/`]
 }, null, 2);
 
+/** After a call without an answer: is the host there, where does it stand, does the page still live. */
+async function whoHangs(id, browser) {
+  const processes = (await run('/bin/ps', ['-axo', 'pid,ppid,stat,etime,command'])).stdout.split('\n').filter(line => line.includes(executableOf(installed)) && !line.includes('ps -axo'));
+  writeFileSync(join(out, `hang-${id}-processes.txt`), processes.join('\n'));
+  const host = processes.find(line => line.includes('chrome-extension://'));
+  if (host) await run('/usr/bin/sudo', ['-n', '/usr/bin/sample', host.trim().split(/\s+/)[0], '3', '-file', join(out, `hang-${id}-host.txt`)], { timeout: 40_000 });
+  await run('/usr/bin/sudo', ['-n', '/usr/bin/sample', String(browser.pid), '3', '-file', join(out, `hang-${id}-browser.txt`)], { timeout: 60_000 });
+  await screenshot(`hang-${id}`);
+  const page = await browser.evaluate('1 + 1', 10_000).then(() => 'answers', () => 'does not answer');
+  return `the page ${page}; the host ${host ? `runs: ${host.trim().slice(0, 60)}` : 'is not running'}`;
+}
+
 async function nativeMessaging({ id, app }, next) {
   const binary = `/Applications/${app}.app/Contents/MacOS/${app}`;
   if (!existsSync(binary)) { record(id === 'chrome' ? 'FAIL' : 'INFO', `nm.${id}`, `${binary} is not on this machine`); return; }
@@ -330,10 +342,20 @@ async function nativeMessaging({ id, app }, next) {
     mkdirSync(browser.hostFolder, { recursive: true });
     writeFileSync(manifest, manifestText(installed, extension));
     await check(`nm.${id}.call-without-restart`, async () => {
-      const { error, answer, ms } = await browser.call(HOST, { action: 'facts', echo: 'Привет' });
+      const { error, answer, ms } = await browser.call(HOST, { action: 'facts', echo: 'Привет' })
+        .catch(async problem => ({ error: `${problem.message}; ${await whoHangs(id, browser)}` }));
       return [answer?.ok && answer.echo === 'Привет' && ms < 20_000, error ?? `${ms} ms, in ${answer.directory}, arguments ${JSON.stringify(answer.args)}`];
     });
     await inform(`nm.${id}.second-call`, async () => { const { ms, error } = await browser.call(HOST, { action: 'facts' }); return error ?? `${ms} ms`; });
+    await check(`nm.${id}.twenty-calls`, async () => {
+      const times = [];
+      for (let number = 1; number <= 20; number++) {
+        const result = await browser.call(HOST, { action: 'facts' }, 25_000).catch(error => ({ error: error.message }));
+        if (!result.answer?.ok) return [false, `call ${number}: ${result.error}; ${await whoHangs(id, browser)}`];
+        times.push(result.ms);
+      }
+      return [true, `${Math.min(...times)} to ${Math.max(...times)} ms`];
+    });
     await inform(`nm.${id}.desktop`, async () => { const { answer, error } = await browser.call(HOST, { action: 'list', path: '~/Desktop' }); return error ?? said(answer); });
     if (id === 'chrome') {
       await check('nm.chrome.call-after-update', async () => {
@@ -476,6 +498,10 @@ async function window(app) {
     const asked = await until(() => first.events().slice(before).find(({ event, data }) => event === 'page' && data.action !== 'pageError'), 10_000);
     await pause(1500);
     await screenshot('hub-page');
+    const drawn = join(out, 'hub-page-by-webkit.png');
+    await first.command({ command: 'snapshot', path: drawn });
+    await first.event(({ event }) => event === 'snapshot', 10_000);
+    record('INFO', 'window.drawn-by-webkit', existsSync(drawn) ? `hub-page-by-webkit.png, ${readFileSync(drawn).length} bytes` : 'no snapshot');
     return [!!asked, asked ? `hub.js asked the host for "${asked.data.action}"` : JSON.stringify(first.events().slice(before))];
   });
   await check('window.no-errors', async () => {
@@ -497,6 +523,16 @@ async function window(app) {
 }
 
 async function firstLaunch(app) {
+  await inform('control.safari', async () => {
+    // Apple's own WebKit window: if it is blank on the screenshot too, the screenshot is to blame.
+    const page = join(work, 'control.html');
+    writeFileSync(page, '<h1>Control page in Safari</h1>');
+    await run('/usr/bin/open', ['-a', 'Safari', page], { timeout: 30_000 });
+    await pause(8000);
+    await screenshot('control-safari');
+    await run('/usr/bin/pkill', ['-x', 'Safari']);
+    return 'see control-safari.png';
+  });
   await inform('browser.opens-extensions-page', async () => {
     const opened = await run('/usr/bin/open', ['-a', 'Google Chrome', 'chrome://extensions'], { timeout: 30_000 });
     await pause(6000);

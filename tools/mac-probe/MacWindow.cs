@@ -238,7 +238,49 @@ internal static unsafe class MacWindow
             case "navigate":
                 Navigate((string)command["path"]!);
                 break;
+            case "snapshot":
+                snapshotFile = (string)command["path"]!;
+                Objc.Send(view, "takeSnapshotWithConfiguration:completionHandler:", 0, SnapshotBlock());
+                break;
         }
+    }
+
+    // ---- the page drawn by WebKit itself: screenshots on the macOS 27 runner leave WKWebView out ----
+
+    private static string snapshotFile = "";
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Block { public IntPtr Type; public int Flags, Reserved; public IntPtr Invoke, Descriptor; }
+
+    /// <summary>An Objective-C block that captures nothing, laid out by hand; it lives as long as the process.</summary>
+    private static IntPtr SnapshotBlock()
+    {
+        var descriptor = (nuint*)NativeMemory.Alloc(2, (nuint)sizeof(nuint));
+        descriptor[0] = 0;
+        descriptor[1] = (nuint)sizeof(Block);
+        var block = (Block*)NativeMemory.Alloc((nuint)sizeof(Block));
+        *block = new Block
+        {
+            Type = NativeLibrary.GetExport(NativeLibrary.Load("/usr/lib/libSystem.B.dylib"), "_NSConcreteGlobalBlock"),
+            Flags = 1 << 28, // BLOCK_IS_GLOBAL
+            Invoke = (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&SnapshotTaken,
+            Descriptor = (IntPtr)descriptor
+        };
+        return (IntPtr)block;
+    }
+
+    [UnmanagedCallersOnly]
+    private static void SnapshotTaken(IntPtr block, IntPtr image, IntPtr error)
+    {
+        try
+        {
+            if (image == 0) throw new InvalidOperationException("WKWebView made no snapshot.");
+            var bitmap = Objc.Send(Objc.Class("NSBitmapImageRep"), "imageRepWithData:", Objc.Send(image, "TIFFRepresentation"));
+            var png = Objc.Send(bitmap, "representationUsingType:properties:", 4, Objc.New("NSDictionary"));
+            Objc.SendWrite(png, snapshotFile);
+            Emit("snapshot", new JsonObject());
+        }
+        catch (Exception problem) { Emit("error", new JsonObject { ["text"] = problem.ToString() }); }
     }
 
     private static void Emit(string name, JsonObject data)
@@ -268,6 +310,7 @@ internal static class Objc
     [DllImport(Library, EntryPoint = "objc_msgSend")] private static extern IntPtr Call(IntPtr self, IntPtr selector, IntPtr a, IntPtr b);
     [DllImport(Library, EntryPoint = "objc_msgSend")] private static extern IntPtr Call(IntPtr self, IntPtr selector, IntPtr a, IntPtr b, IntPtr c);
     [DllImport(Library, EntryPoint = "objc_msgSend")] private static extern IntPtr CallBool(IntPtr self, IntPtr selector, byte a);
+    [DllImport(Library, EntryPoint = "objc_msgSend")] private static extern byte CallWrite(IntPtr self, IntPtr selector, IntPtr a, byte b);
     [DllImport(Library, EntryPoint = "objc_msgSend")] private static extern IntPtr CallPerform(IntPtr self, IntPtr selector, IntPtr a, IntPtr b, byte c);
     [DllImport(Library, EntryPoint = "objc_msgSend")] private static extern IntPtr CallWindow(IntPtr self, IntPtr selector, Rect frame, nuint style, nuint backing, byte defer);
     [DllImport(Library, EntryPoint = "objc_msgSend")] private static extern IntPtr CallView(IntPtr self, IntPtr selector, Rect frame, IntPtr configuration);
@@ -290,6 +333,7 @@ internal static class Objc
     public static void SendInteger(IntPtr self, string selector, nint value) => Call(self, Selector(selector), value);
     public static void SendBool(IntPtr self, string selector, bool value) => CallBool(self, Selector(selector), value ? (byte)1 : (byte)0);
     public static void SendPerform(IntPtr self, string selector, IntPtr a, IntPtr b, bool wait) => CallPerform(self, Selector(selector), a, b, wait ? (byte)1 : (byte)0);
+    public static void SendWrite(IntPtr data, string path) => CallWrite(data, Selector("writeToFile:atomically:"), String(path), 1);
     public static IntPtr SendData(IntPtr self, string selector, IntPtr bytes, nuint length) => CallData(self, Selector(selector), bytes, length);
     public static IntPtr SendWindowInit(IntPtr self, Rect frame, nuint style, nuint backing, bool defer) =>
         CallWindow(self, Selector("initWithContentRect:styleMask:backing:defer:"), frame, style, backing, defer ? (byte)1 : (byte)0);
