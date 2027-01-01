@@ -367,10 +367,11 @@ async function menuBar() {
   expect(all[t('mac.copy')] && all[t('mac.selectAll')], 'menu.edit-is-whole', all);
   await page(`getSelection().removeAllRanges()`);
 
-  const before = await status();
+  // The kit has no releases of Screening, so only Binder has a time of its check.
+  const before = binderOf(await status()).checkedAt;
   await menu(`Extension Hub/${t('action.check')}`);
-  const checked = await until('a check', async () => { const now = await status(); return now.checkedAt !== before.checkedAt && now; });
-  expect(Boolean(checked), 'menu.check', `${before.checkedAt} -> ${checked.checkedAt}`);
+  const checked = await until('a check', async () => { const now = binderOf(await status()).checkedAt; return now !== before && now; });
+  expect(Boolean(checked), 'menu.check', `${before} -> ${checked}`);
   expect((await menu(`?${t('mac.file')}/${t('action.updateAll')}`)).enabled === false, 'menu.update-all-waits', 'off while there is nothing to update');
 
   // The head of the page lies under the title bar: a click there must reach the page.
