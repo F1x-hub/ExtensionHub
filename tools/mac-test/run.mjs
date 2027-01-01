@@ -465,12 +465,19 @@ async function updateByExtension() {
     await browser.evaluate(`document.getElementById('check').click()`);
     await until('the client sees 0.1.1', () => browser.evaluate(`document.getElementById('state').textContent.includes('0.1.1')`));
     await browser.evaluate(`document.getElementById('update').click()`);
-    // The client reloads the extension from the new folder and confirms by itself.
+    // The client reloads the extension from the new folder and confirms by itself. It reads the version in the folder
+    // before it asks the hub: when the folder is replaced between the two, it waits for its next check, up to 6 hours.
+    let waiting, missed = false;
     const operation = await until('the new version confirms itself', async () => {
       const { operation } = binderOf(await status());
+      if (operation?.status === 'awaiting_confirmation') waiting ??= Date.now();
+      if (!missed && waiting && Date.now() - waiting > 20_000) {
+        missed = true;
+        await browser.evaluate(`document.getElementById('check').click()`);
+      }
       return operation?.version === '0.1.1' && operation.status === 'succeeded' && operation;
     }, 90_000);
-    expect(wholeRelease() === '0.1.1', 'update.by-the-extension', `${operation.status}: ${wholeRelease()}`);
+    expect(wholeRelease() === '0.1.1', 'update.by-the-extension', `${operation.status}: ${wholeRelease()}${missed ? ', after one more check: the client had missed the new folder' : ''}`);
     const { hub } = await status();
     expect(hub.version === '2.1.1' && hub.operation?.errorCode === 'HUB_REPLACE_DENIED', 'update.hub-refused-meanwhile', `${hub.version}, ${hub.operation?.status} ${hub.operation?.errorCode}`);
   } catch (error) {
@@ -609,8 +616,8 @@ async function remove() {
   await run('/usr/bin/open', ['-n', installed]);
   await until('the hub is open', async () => (await status()).success);
   const release = wholeRelease();
-  // The updaters killed above left unfinished copies of the journal; the hub clears them away.
-  const state = () => readdirSync(join(hubRoot, 'products', 'binder')).filter((name) => !name.includes('.tmp-')).sort();
+  // Not what stays: unfinished copies of the journal, left by the updaters killed above, and the proof for one confirmation.
+  const state = () => readdirSync(join(hubRoot, 'products', 'binder')).filter((name) => !name.includes('.tmp-') && name !== 'proof.json').sort();
   const known = state();
   await menu(`Extension Hub/${t('mac.about')}`);
   await press('remove', { settings: true });
@@ -636,7 +643,7 @@ async function remove() {
   const manifests = BROWSERS.filter(({ data }) => existsSync(join(data, 'NativeMessagingHosts', `${HOST}.json`)));
   expect(manifests.length === 0, 'remove.browsers-forget-it', `${manifests.length} manifests left`);
   expect(wholeRelease() === release, 'remove.extension-stays', `${binder.replace(home, '~')}: ${wholeRelease()}`);
-  expect(JSON.stringify(state()) === JSON.stringify(known), 'remove.state-stays', known);
+  expect(JSON.stringify(state()) === JSON.stringify(known), 'remove.state-stays', { known, now: state() });
   const copies = () => readdirSync(realpathSync(tmpdir())).filter((name) => name.startsWith('ExtensionHub-remove-'));
   await until('the copy deletes itself', () => copies().length === 0, 15_000).catch(() => {});
   expect(copies().length === 0, 'remove.leaves-no-copy', copies());

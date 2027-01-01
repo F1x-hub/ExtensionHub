@@ -68,6 +68,8 @@ internal static unsafe partial class MacWindow
         Objc.SendInteger(alert, "setAlertStyle:", warning ? 0 : 1);
         Objc.Send(alert, "setMessageText:", Objc.String("Extension Hub"));
         Objc.Send(alert, "setInformativeText:", Objc.String(text));
+        // The hub's window is gone by now and another program is in front.
+        Objc.SendInteger(Objc.Send(alert, "window"), "setLevel:", 8); // NSModalPanelWindowLevel
         Objc.Send(alert, "runModal");
     }
 
