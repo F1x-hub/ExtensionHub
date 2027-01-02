@@ -23,14 +23,18 @@ update itself, nobody here has a Mac.
 
 ## What is built
 
-The platform layer, the core and the approved window, for the test channel. Not built: the icon, everything of section 8 and the links of section 9.
+The platform layer, the core, the approved window, and since 2.2.0 the release: the icon, `tools/release/build-mac.mjs`, the Mac feed and its
+signature, the Mac job of `release.yml`, the permanent checks in `mac.yml` and the links of both extensions. The bundle identifier is
+`io.github.f1x-hub.extension-hub` and never changes. No release carries the Mac file yet; the whole
+way to it was rehearsed on GitHub with a key made for that run, without publishing.
 
-Seen in run [53201163246](https://github.com/F1x-hub/ExtensionHub/actions/runs/53201163246), on macOS 27.0.1 (60 checks) and 26.7.3 (60 checks) with
-Apple silicon, with the app used as a person uses it, besides the hub tests of both channels (37 groups; 1826 and 1835 checks):
+Seen in run [53217000184](https://github.com/F1x-hub/ExtensionHub/actions/runs/53217000184), on macOS 27.0.1, 26.7.3 and 15.8.3 (62 checks each) with
+Apple silicon, with the app used as a person uses it, besides the hub tests of both channels (39 groups; 1974 and 1983 checks).:
 
 - install from a marked and translocated download, manifests for Chrome and Edge and calls from both;
 - an update started by the extension and confirmed by it, rollback, an updater killed eight times while queued, downloading and replacing;
 - a self-update refused by a read-only `~/Applications` and the same one allowed, started by the window and by the extension;
+- automatic updates switched off in the window and on in the extension;
 - the settings window, as high as each of its pages; both languages and both themes changing in both windows and in the menu bar; the report
   in the clipboard; Close Window, Copy, Check for updates, Zoom and Quit from the menu; a button under the transparent title bar;
   the window coming back as large as it was; a component hidden by the menu, updated while hidden and shown again by the switch;
@@ -50,6 +54,9 @@ What it taught that the probe had not:
   was replaced between the two, it saw the old version and a finished operation, stopped following it, and loaded the new files only
   at its next check, up to 6 hours later. This happened in 3 of 8 updates on the runners. Nothing in it is special to a Mac. The client
   2.2.0 reads the folder after every answer (`lookAtFolder` in `client/src/client.ts`), and the run makes six updates in a row without helping.
+- **A hub that a browser starts while the hub replaces itself can crash.** .NET reads its parts from the program's file while it starts, and finds
+  another file there. Seen once on macOS 26 and then repeated on Windows, where 11 of 20 self-updates under constant calls lost one and the
+  person could be asked to install .NET. The replacement now waits for the hubs that run (`WaitForRunningHubs`): none of 20.
 - macOS once said "ExtensionHub quit unexpectedly", in a run that stopped the hub with SIGTERM. Since the run uses Quit, and looks for crash
   reports, there was none. Probably the signal was the reason; the report of that run was not kept.
 
@@ -433,8 +440,7 @@ character by character (`Feeds.cs:26,35-39`, `ComponentCatalog.cs:17,64`) [C]. T
 4. `components.json` keeps the old address for as long as a hub 1.x may exist: it is the only way such a hub updates itself.
 
 The reverse order, the extension first, stops the extension's updates in every installed hub. The Mac hub has no past, so it should
-accept both addresses from its first version. The release workflow also sends its `repository_dispatch` to the old name
-(`release.yml:256`); whether GitHub redirects that POST is not checked [A]. Changing the name there removes the question.
+accept both addresses from its first version. The release workflow sends its `repository_dispatch` to the new name.
 
 **What changes in the tooling:** `tools/release/lib.mjs:13` lists exactly nine files and refuses others; `make-feed`,
 `sign`, `verify-release`, `release.yml` and its feed hash pass between jobs must learn the new ones. The Mac hub must check
@@ -541,29 +547,28 @@ Window:
 
 - [x] `MacWindow.cs` as the base, every action of `HubService.cs`, texts by platform, drag area, room for the buttons.
 - [x] The settings window; closing the main one closes both.
-- [x] Window checks in `tools/mac-test/run.mjs`, with pages drawn by `takeSnapshot` kept as an artifact. The permanent CI does not run them yet.
+- [x] Window checks in `tools/mac-test/run.mjs`, with pages drawn by `takeSnapshot` kept as an artifact. `mac.yml` runs them.
 
 Packaging, CI, extensions:
 
-- [ ] `Info.plist`: identifier (permanent, choose once), version, `LSMinimumSystemVersion` 15.0, icon.
-- [ ] Mac job: publish, bundle, `codesign`, `ditto`; then unzip the result and verify that copy.
-- [ ] Mac feed in the signing and verification scripts, tests for both feeds, `hub.json` byte-compatible.
-- [ ] Update from a test version to the next one in CI, and a rollback from a broken build.
+- [x] `Info.plist`: identifier (permanent, choose once), version, `LSMinimumSystemVersion` 15.0, icon.
+- [x] Mac job: publish, bundle, `codesign`, `ditto`; then unzip the result and verify that copy.
+- [x] Mac feed in the signing and verification scripts, tests for both feeds, `hub.json` byte-compatible.
+- [x] Update from a test version to the next one in CI; a hub that does not answer is taken back (`MacReplaceHub` in the hub tests).
 - [x] Test channel for the Mac with its own name, folders and hosts.
-- [ ] Links and texts in both extensions.
-- [ ] Instruction with pictures for the first launch. One friend tries it.
+- [x] Links and texts in both extensions. They go out with the releases that follow the hub.
+- [x] Instruction with pictures for the first launch, in the repository of Screening. The two windows of macOS itself are described in words: nobody here has a Mac.
+- [ ] One friend tries it.
 
 ## Still open
 
 | Question | State | How it closes |
 |---|---|---|
 | Does registration work on macOS 27.3, and in a browser that was never opened? | not testable on a runner | A friend's Mac, steps 3 and 4 of section 6 |
-| Does all this hold on macOS 15? | not tested, the probe ran on 26 and 27 only | Add a macOS 15 runner to the CI of the hub, or raise the minimum to 26 |
 | May an ad-hoc app replace its own bundle on macOS 26 and 27? | not testable on a runner | A friend's Mac, step 5 |
 | Does the registration survive an update of the hub, which is a new identity for macOS? | not testable on a runner | A friend's Mac, step 5 |
 | Does the home folder really cause no question? | not testable on a runner | A friend's Mac, step 4 |
 | Does macOS announce the detached updater? | not testable on a runner | A friend's Mac, steps 5 and 6 |
 | What happens when Chrome starts a marked file on a normal Mac? | seen only on a runner: it ran | Nothing depends on it |
 | Is the device number of a volume stable across a restart? | not tested | Compare the inode and the volume UUID |
-| Does GitHub redirect `repository_dispatch` to the renamed repository? | not checked | Use the new name |
 | Does any friend have an Intel Mac? | | The owner |

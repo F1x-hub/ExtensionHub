@@ -26,7 +26,7 @@ What follows from it here:
   `components.json`: released hubs refuse what they do not know there. The Mac has
   `hub-mac.json`, and every release since 2.2.0 must carry it and the Mac file.
 - The release workflow ends with `repository_dispatch` to both extension
-  repositories; each opens its own sync pull request (Binder also merges it).
+  repositories; each checks the new files, opens its own sync pull request and merges it at once.
 - What is new is written in `docs/releases/X.Y.Z.md`, in Russian and English,
   before the tag.
 

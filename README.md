@@ -493,6 +493,23 @@ languages and themes, the keyboard, the smallest size, closing and opening, the
 hub's own update, and its removal. Other scalings were looked at in the preview
 only.
 
+Checked on 2 January 2027 for 2.2.0, in a separate user profile folder, with test
+builds of the code of 2.1.1, 2.2.0 and a next version, and Chromium:
+
+- 2.1.1 replaced itself with 2.2.0 by the call of an extension with the released
+  client 2.1.0; the extension stayed connected and the window opened anew. The six
+  hours for which a hub remembers its last answer were skipped by changing the
+  date of that answer.
+- The switch off in the extension of the old client, carried over to the hub by the
+  new one; off in the window: a version is offered and only the button installs it;
+  on in the extension: the next version comes by itself. Six updates in a row were
+  confirmed without help.
+- Going back to the previous version before the browser confirmed the new one: the
+  removed version is not installed again by itself.
+- Binder built with the new client: one switch, in its settings and in the window.
+- 20 self-updates while a browser called the hub all the time: before the fix 11
+  calls crashed or failed to start the hub, after it none.
+
 Not checked live:
 
 - Everything about hubs 1.x in the field: a 1.2.x hub replacing itself with
