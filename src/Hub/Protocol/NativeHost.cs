@@ -16,6 +16,7 @@ internal static partial class Program
             return 1;
         }
         HubLog.Start("host:" + product.Id);
+        Platform.Current.NoteCaller(product);
 
         // A registration or RunOnce entry written by a hub 1.x still names the
         // old place. The copy there hands the call to a newer main hub.
@@ -134,7 +135,7 @@ internal static partial class Program
     {
         mainVersion = null;
         if (!Env.IsRunningFrom(Env.LegacyExe) || !File.Exists(Env.MainExe)) return false;
-        var main = ReadUpdaterVersion(Env.MainExe);
+        var main = Platform.Current.ReadHubVersion(Env.MainExe);
         if (main is null) return false;
         mainVersion = main.ToString(3);
         return ComponentCatalogValidator.CompareVersions(mainVersion, UpdaterVersion) > 0

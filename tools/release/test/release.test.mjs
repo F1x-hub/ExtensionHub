@@ -9,9 +9,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import {
-  CLIENT_FILES, FEED, HUB_ASSET, LOCK, RELEASE_FILES, assetUrl, documentText, feedProblems, fileEntry, lockProblems, readArguments,
-  releaseProblems, signText, verifyText,
+  CLIENT_FILES, FEED, HUB_ASSET, LOCK, MAC_ASSET, MAC_FEED, RELEASE_FILES, assetUrl, documentText, feedProblems, fileEntry, lockProblems,
+  macFeedProblems, readArguments, releaseProblems, signText, verifyText,
 } from '../lib.mjs';
+import { MAC_APP, MAC_TEST_APP, plist } from '../mac-app.mjs';
 import { makeFeed, previousReleases } from '../make-feed.mjs';
 import { signRelease } from '../sign.mjs';
 
@@ -34,20 +35,21 @@ writeFileSync(join(keysFolder, 'hub-1.pem'), hubKey.publicPem);
 writeFileSync(join(keysFolder, 'binder-1.pem'), otherKey.publicPem);
 
 let folders = 0;
-/** A folder as the build job leaves it: the hub file and the four client files. */
+/** A folder as the build jobs leave it: the hub for each system and the four client files. */
 function builtFolder(version, exeText = `hub ${version}`) {
   folders += 1;
   const folder = join(root, `release-${folders}`);
   mkdirSync(folder);
   writeFileSync(join(folder, HUB_ASSET), exeText);
+  writeFileSync(join(folder, MAC_ASSET), `${exeText} for macOS`);
   for (const name of CLIENT_FILES)
     writeFileSync(join(folder, name), `/* Extension Hub client ${version}. Built from client/ of F1x-hub/ExtensionHub; do not edit. */\n// ${name}\n`);
   return folder;
 }
 
-function signedFolder(version, previous = []) {
+function signedFolder(version, previous = [], previousMac = []) {
   const folder = builtFolder(version);
-  makeFeed({ folder, version, keyId: 'hub-1', previous, publishedAt: '2026-12-13T10:00:00.000Z' });
+  makeFeed({ folder, version, keyId: 'hub-1', previous, previousMac, publishedAt: '2026-12-13T10:00:00.000Z' });
   signRelease({ folder, version, keysFolder, privateKeyPem: hubKey.privatePem });
   return folder;
 }
@@ -69,7 +71,7 @@ test('a signature verifies only with its key and its text', () => {
 
 test('a built folder becomes a release that verifies', () => {
   const folder = builtFolder('2.0.0');
-  const { feed, lock } = makeFeed({ folder, version: '2.0.0', keyId: 'hub-1', publishedAt: '2026-12-13T10:00:00.000Z' });
+  const { feed, macFeed, lock } = makeFeed({ folder, version: '2.0.0', keyId: 'hub-1', publishedAt: '2026-12-13T10:00:00.000Z' });
   assert.deepEqual(check(folder, '2.0.0', { signed: false }), []);
   has(check(folder, '2.0.0'), 'hub.json.sig: missing');
 
@@ -83,17 +85,33 @@ test('a built folder becomes a release that verifies', () => {
     sha256: exe.sha256, size: exe.size, publishedAt: '2026-12-13T10:00:00.000Z',
     releases: [{ version: '2.0.0', sha256: exe.sha256, size: exe.size }],
   });
+  const zip = fileEntry(join(folder, MAC_ASSET));
+  assert.deepEqual(macFeed, {
+    schemaVersion: 1, hubId: 'extension-hub', keyId: 'hub-1', platform: 'macos', version: '2.0.0',
+    assets: [{
+      arch: 'arm64', assetName: 'ExtensionHub-mac-arm64.zip',
+      assetUrl: 'https://github.com/F1x-hub/ExtensionHub/releases/download/v2.0.0/ExtensionHub-mac-arm64.zip', sha256: zip.sha256, size: zip.size,
+    }],
+    publishedAt: '2026-12-13T10:00:00.000Z',
+    releases: [{ version: '2.0.0', sha256: zip.sha256, size: zip.size }],
+  });
+  // Both extensions compare the lock byte for byte: nothing about the Mac is in it.
   assert.deepEqual(Object.keys(lock.files), [HUB_ASSET, ...CLIENT_FILES]);
   assert.equal(lock.protocolVersion, 2);
   assert.equal(readFileSync(join(folder, FEED), 'utf8'), documentText(feed));
-  assert.equal(RELEASE_FILES.length, 9);
+  assert.equal(RELEASE_FILES.length, 12);
 });
 
 test('any change to a signed release is noticed', () => {
   const cases = [
     ['the hub file', (folder) => writeFileSync(join(folder, HUB_ASSET), 'hub 2.0.0 '), 'does not match'],
     ['a client file', (folder) => writeFileSync(join(folder, 'hub-client.mjs'), `${readFileSync(join(folder, 'hub-client.mjs'), 'utf8')}x`), 'hub-client.mjs does not match the file'],
+    ['the Mac file', (folder) => writeFileSync(join(folder, MAC_ASSET), 'another'), 'hub-mac.json: sha256 or size does not match ExtensionHub-mac-arm64.zip'],
+    ['no Mac file', (folder) => rmSync(join(folder, MAC_ASSET)), 'ExtensionHub-mac-arm64.zip: missing'],
     ['hub.json', (folder) => writeFileSync(join(folder, FEED), readFileSync(join(folder, FEED), 'utf8').replace('T10:00', 'T11:00')), 'publishedAt differs'],
+    ['hub-mac.json of another day', (folder) => writeFileSync(join(folder, MAC_FEED), readFileSync(join(folder, MAC_FEED), 'utf8').replace('T10:00', 'T11:00')), 'hub-mac.json: publishedAt differs'],
+    ['a space in hub-mac.json', (folder) => writeFileSync(join(folder, MAC_FEED), `${readFileSync(join(folder, MAC_FEED), 'utf8')} `), 'hub-mac.json.sig: does not verify'],
+    ['the feed of Windows for the Mac', (folder) => { for (const end of ['', '.sig']) writeFileSync(join(folder, MAC_FEED + end), readFileSync(join(folder, FEED + end))); }, 'platform must be macos'],
     ['a space in hub.json', (folder) => writeFileSync(join(folder, FEED), `${readFileSync(join(folder, FEED), 'utf8')} `), 'hub.json.sig: does not verify'],
     ['the lock', (folder) => writeFileSync(join(folder, LOCK), readFileSync(join(folder, LOCK), 'utf8').replace('"protocolVersion": 2', '"protocolVersion": 3')), 'protocolVersion must be 2'],
     ['a signature', (folder) => writeFileSync(join(folder, `${LOCK}.sig`), readFileSync(join(folder, `${FEED}.sig`))), 'hub.lock.json.sig: does not verify'],
@@ -166,12 +184,56 @@ test('the list of published files is carried from release to release', () => {
   assert.throws(() => makeFeed({ folder: back, version: '2.0', keyId: 'hub-1' }), /must be X\.Y\.Z/);
 });
 
+test('each system has a list of its own', () => {
+  const options = { hubId: 'extension-hub', repository: 'F1x-hub/ExtensionHub' };
+  // The first release with a Mac file: Windows goes on with its list, the Mac starts one.
+  const first = signedFolder('2.2.0', [{ version: '2.1.1', sha256: 'a'.repeat(64), size: 1 }]);
+  assert.equal(previousReleases(join(first, FEED), keysFolder, options).length, 2);
+  const carried = previousReleases(join(first, MAC_FEED), keysFolder, options, macFeedProblems);
+  assert.deepEqual(carried.map((release) => release.version), ['2.2.0']);
+
+  const second = signedFolder('2.2.1', [], carried);
+  const feed = JSON.parse(readFileSync(join(second, MAC_FEED), 'utf8'));
+  assert.deepEqual(feed.releases.map((release) => release.version), ['2.2.0', '2.2.1']);
+  assert.equal(feed.releases[0].sha256, fileEntry(join(first, MAC_ASSET)).sha256);
+
+  // One feed never continues as the other.
+  assert.throws(() => previousReleases(join(first, FEED), keysFolder, options, macFeedProblems), /previous feed is invalid/);
+  assert.throws(() => previousReleases(join(first, MAC_FEED), keysFolder, options), /previous feed is invalid/);
+});
+
+test('hub-mac.json follows the rules the Mac hub checks', () => {
+  const good = JSON.parse(readFileSync(join(signedFolder('2.2.0'), MAC_FEED), 'utf8'));
+  assert.deepEqual(macFeedProblems(good), []);
+  const broken = (change, expected) => {
+    const feed = structuredClone(good);
+    change(feed);
+    has(macFeedProblems(feed), expected);
+  };
+  broken((feed) => { feed.platform = 'windows'; }, 'platform must be macos');
+  broken((feed) => { feed.assets = []; }, 'assets must be one file');
+  broken((feed) => { feed.assets[0].arch = 'x64'; }, 'assets must be one file, for arm64');
+  broken((feed) => { feed.assets[0].assetName = HUB_ASSET; }, 'assetName must be ExtensionHub-mac-arm64.zip');
+  broken((feed) => { feed.assets[0].assetUrl = assetUrl('F1x-hub/ExtensionHub', '2.2.0'); }, 'assetUrl must be');
+  broken((feed) => { feed.assets[0].sha256 = 'b'.repeat(64); }, 'releases must list the current file');
+  has(macFeedProblems(null), 'platform must be macos');
+});
+
+test('the app of a release and the test app never share an identifier', () => {
+  assert.equal(MAC_APP.id, 'io.github.f1x-hub.extension-hub');
+  const text = plist(MAC_APP, '2.2.0');
+  // ReadHubVersion of the Mac hub finds the version this way.
+  assert.equal(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/.exec(text)[1], '2.2.0');
+  assert.ok(text.includes('<string>io.github.f1x-hub.extension-hub</string>'));
+  assert.ok(!text.toLowerCase().includes('test') && plist(MAC_TEST_APP, '2.2.0').includes('extension-hub.test'));
+});
+
 test('the previous feed is believed only with its signature', () => {
   const folder = signedFolder('2.0.0');
   const options = { hubId: 'extension-hub', repository: 'F1x-hub/ExtensionHub' };
   const feedPath = join(folder, FEED);
 
-  assert.throws(() => previousReleases(feedPath, keysFolder, { ...options, hubId: 'extension-hub-test' }), /previous hub\.json is invalid/);
+  assert.throws(() => previousReleases(feedPath, keysFolder, { ...options, hubId: 'extension-hub-test' }), /previous feed is invalid/);
   const text = readFileSync(feedPath, 'utf8');
   writeFileSync(feedPath, text.replace('"size": ', '"size": 1'));
   assert.throws(() => previousReleases(feedPath, keysFolder, options), /does not verify/);

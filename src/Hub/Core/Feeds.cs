@@ -7,7 +7,6 @@ internal static partial class Program
 {
     internal const string HubId = Channel.HubId;
     internal const string HubRepository = "F1x-hub/ExtensionHub";
-    internal const string HubAssetName = "ExtensionHubSetup.exe";
     internal static string HubLatestRoot => $"https://github.com/{HubRepository}/releases/latest/download/";
     internal static string HubReleasePrefix => $"https://github.com/{HubRepository}/releases/download/";
     private static readonly TimeSpan ProductFeedAge = TimeSpan.FromMinutes(30);
@@ -23,7 +22,9 @@ internal static partial class Program
         var metadata = JsonSerializer.Deserialize<UpdateMetadata>(metadataText, JsonOptions)
             ?? throw new InvalidDataException("Release metadata is empty.");
         var expectedAssetName = $"{product.ArchivePrefix}{metadata.Version}.zip";
-        var expectedAssetUrl = $"{product.ReleasePrefix}v{metadata.Version}/{expectedAssetName}";
+        // The address is compared whole, under each name the repository is known by.
+        var assetUrlsAllowed = product.ReleasePrefixes.Select(prefix => $"{prefix}v{metadata.Version}/{expectedAssetName}").ToArray();
+        var expectedAssetUrl = assetUrlsAllowed.FirstOrDefault(url => url == metadata.AssetUrl) ?? assetUrlsAllowed[0];
         var assetUrls = metadata.AssetUrls is { Count: > 0 }
             ? metadata.AssetUrls
             : new List<string> { metadata.AssetUrl };
@@ -189,11 +190,12 @@ internal static partial class Program
         if (feed is null || string.IsNullOrWhiteSpace(feed.KeyId)
             || !VerifyWithKeys(SigningKeys.For(Env, SigningKeys.HubOwner), feed.KeyId, Encoding.UTF8.GetBytes(text), signature.Trim()))
             throw new InvalidDataException("The hub feed signature is invalid.");
+        using (var document = JsonDocument.Parse(text)) Platform.Current.ReadHubAsset(document.RootElement, feed);
         if (feed.SchemaVersion != 1
             || !string.Equals(feed.HubId, HubId, StringComparison.Ordinal)
             || !TryParseStableVersion(feed.Version, out _)
-            || !string.Equals(feed.AssetName, HubAssetName, StringComparison.Ordinal)
-            || !string.Equals(feed.AssetUrl, $"{HubReleasePrefix}v{feed.Version}/{HubAssetName}", StringComparison.Ordinal)
+            || !string.Equals(feed.AssetName, Platform.Current.HubAssetName, StringComparison.Ordinal)
+            || !string.Equals(feed.AssetUrl, $"{HubReleasePrefix}v{feed.Version}/{Platform.Current.HubAssetName}", StringComparison.Ordinal)
             || !IsSha256(feed.Sha256) || feed.Size <= 0 || feed.Size > MaxHubBytes
             || feed.Releases is null || feed.Releases.Count > 500
             || feed.Releases.Any(release => release is null || !TryParseStableVersion(release.Version, out _)
@@ -241,7 +243,7 @@ internal static partial class Program
         var cancel = new CancellationTokenSource();
         var task = Task.Run(() =>
         {
-            var document = FetchSignedDocument(HubLatestRoot + "hub.json", cancel.Token);
+            var document = FetchSignedDocument(HubLatestRoot + Platform.Current.HubFeedName, cancel.Token);
             var metadata = ParseHubFeed(document.Text, document.Signature);
             var checkedAt = Env.Now();
             try { WriteJsonAtomic(HubFeedCachePath, new FeedCache { CheckedAt = checkedAt, Text = document.Text, Signature = document.Signature }); }

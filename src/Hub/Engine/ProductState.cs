@@ -7,7 +7,6 @@ internal static partial class Program
 {
     internal static readonly TimeSpan ConfirmationExpiry = TimeSpan.FromHours(24);
     internal static readonly TimeSpan StaleOperationAge = TimeSpan.FromMinutes(15);
-    internal const string RunOncePath = @"Software\Microsoft\Windows\CurrentVersion\RunOnce";
     internal const string JournalUnreadable = "JOURNAL_UNREADABLE";
 
     internal static string StateDir(Product product) => Path.Combine(Env.LocalAppData, product.StateFolder);
@@ -17,7 +16,7 @@ internal static partial class Program
     internal static string FeedCachePath(Product product) => Path.Combine(StateDir(product), "feed.json");
     internal static string ProofPath(Product product) => Path.Combine(StateDir(product), "proof.json");
     internal static string QuarantineDir(Product product) => Path.Combine(StateDir(product), "quarantine");
-    internal static string DefaultFolder(Product product) => Path.Combine(Env.LocalAppData, product.DefaultFolder);
+    internal static string DefaultFolder(Product product) => Path.Combine(Env.ExtensionsRoot, product.DefaultFolder);
 
     // The setup of a product, or null when it is not connected. A file that
     // names another extension is not this product's setup: the id comes from

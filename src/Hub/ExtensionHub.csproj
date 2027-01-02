@@ -1,13 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
-    <UseWindowsForms>true</UseWindowsForms>
+    <TargetFramework>$(HubFramework)</TargetFramework>
+    <UseWindowsForms Condition="'$(HubMac)' != 'true'">true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks Condition="'$(HubMac)' == 'true'">true</AllowUnsafeBlocks>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RuntimeIdentifier>$(HubRuntime)</RuntimeIdentifier>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <InvariantGlobalization>false</InvariantGlobalization>
@@ -18,7 +20,7 @@
          probe prints it and release scripts parse this element. ProductVersion
          must stay exactly X.Y.Z: hubs 1.2.x parse it that way before replacing
          themselves. -->
-    <Version>2.1.1</Version>
+    <Version>2.2.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
   <!-- A test hub says so in its file properties; the release workflow refuses
@@ -27,7 +29,12 @@
     <AssemblyTitle>Extension Hub (Test)</AssemblyTitle>
     <Product>Extension Hub (Test)</Product>
   </PropertyGroup>
-  <ItemGroup>
+  <!-- One implementation of IPlatform goes into a build; see Directory.Build.props. -->
+  <ItemGroup Condition="'$(HubMac)' == 'true'">
+    <Compile Remove="Platform\Windows\**;Window\HubWindow.cs;Components\WindowsServiceInspector.cs;Components\SuiteRuntimeConfiguration.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(HubMac)' != 'true'">
+    <Compile Remove="Platform\Mac\**" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3351.48" />
   </ItemGroup>
   <ItemGroup>
@@ -41,9 +48,7 @@
     </ItemGroup>
   </Target>
   <ItemGroup>
-    <EmbeddedResource Include="Hub\index.html" LogicalName="hub/index.html" />
-    <EmbeddedResource Include="Hub\hub.css" LogicalName="hub/hub.css" />
-    <EmbeddedResource Include="Hub\hub.js" LogicalName="hub/hub.js" />
+    <EmbeddedResource Include="Hub\*.*" LogicalName="hub/%(Filename)%(Extension)" />
     <!-- Public verification keys, one file per key: Keys/<owner>-<n>.pem. The
          owner is a product id or "hub"; the file name without .pem is the keyId. -->
     <EmbeddedResource Include="Keys\*.pem" LogicalName="keys/%(Filename).pem" Condition="'$(HubChannel)' != 'test'" />

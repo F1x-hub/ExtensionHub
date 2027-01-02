@@ -172,6 +172,36 @@ export function probeProblems(answer, version, hubId = DEFAULTS.hubId) {
   return problems;
 }
 
+/** What is built into the hub, whatever system it is for. */
+export function insideProblems(exe, keysFolder) {
+  const problems = [];
+  let assembly = null;
+  try {
+    assembly = bundleFiles(exe).get(HUB_ASSEMBLY) ?? null;
+    if (!assembly) problems.push(`${HUB_ASSEMBLY} is not in the executable`);
+  } catch (error) {
+    problems.push(error.message);
+  }
+  if (!assembly) return problems;
+  for (const word of wordsFound(assembly, [...testChannelWords(), 'PRIVATE KEY'])) problems.push(`the hub holds "${word.length > 40 ? `${word.slice(0, 40)}...` : word}"`);
+  const expected = readdirSync(keysFolder).filter((name) => name.endsWith('.pem')).sort()
+    .map((name) => keyBody(readFileSync(join(keysFolder, name), 'utf8')));
+  const actual = embeddedKeys(assembly);
+  if (expected.length === 0) problems.push(`no public keys in ${keysFolder}`);
+  if (actual.length !== expected.length || actual.some((key) => !expected.includes(key)) || expected.some((key) => !actual.includes(key)))
+    problems.push(`the keys built into the hub (${actual.length}) are not exactly the files of ${keysFolder} (${expected.length})`);
+  return problems;
+}
+
+/** Runs the hub for its own answer about itself; that touches nothing. */
+export function probeOf(exePath, version) {
+  try {
+    return probeProblems(execFileSync(exePath, ['--component-probe'], { encoding: 'utf8', timeout: 30000, windowsHide: true }), version);
+  } catch (error) {
+    return [`the probe did not run: ${error.message}`];
+  }
+}
+
 export function buildProblems({ exePath, version, keysFolder, runProbe = true }) {
   if (!isStableVersion(version)) return [`the version must be X.Y.Z, not ${version}`];
   const problems = [];
@@ -184,31 +214,8 @@ export function buildProblems({ exePath, version, keysFolder, runProbe = true })
   // release keeps it exact, with nothing to drop.
   if (strings.ProductVersion !== version) problems.push(`ProductVersion is "${strings.ProductVersion}", expected "${version}"`);
 
-  let assembly = null;
-  try {
-    assembly = bundleFiles(exe).get(HUB_ASSEMBLY) ?? null;
-    if (!assembly) problems.push(`${HUB_ASSEMBLY} is not in the executable`);
-  } catch (error) {
-    problems.push(error.message);
-  }
-  if (assembly) {
-    for (const word of wordsFound(assembly, [...testChannelWords(), 'PRIVATE KEY'])) problems.push(`the hub holds "${word.length > 40 ? `${word.slice(0, 40)}...` : word}"`);
-    const expected = readdirSync(keysFolder).filter((name) => name.endsWith('.pem')).sort()
-      .map((name) => keyBody(readFileSync(join(keysFolder, name), 'utf8')));
-    const actual = embeddedKeys(assembly);
-    if (expected.length === 0) problems.push(`no public keys in ${keysFolder}`);
-    if (actual.length !== expected.length || actual.some((key) => !expected.includes(key)) || expected.some((key) => !actual.includes(key)))
-      problems.push(`the keys built into the hub (${actual.length}) are not exactly the files of ${keysFolder} (${expected.length})`);
-  }
-
-  if (runProbe) {
-    try {
-      const answer = execFileSync(exePath, ['--component-probe'], { encoding: 'utf8', timeout: 30000, windowsHide: true });
-      problems.push(...probeProblems(answer, version));
-    } catch (error) {
-      problems.push(`the probe did not run: ${error.message}`);
-    }
-  }
+  problems.push(...insideProblems(exe, keysFolder));
+  if (runProbe) problems.push(...probeOf(exePath, version));
   return problems;
 }
 

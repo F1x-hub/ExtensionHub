@@ -133,6 +133,10 @@ export interface FakeProduct {
   /** FolderRules refuses the folder with this code. */
   folderRefusal: string | null;
   executorFails: boolean;
+  /** What was chosen in the window of the hub or in a browser; nothing until somebody does. */
+  autoUpdates: Record<string, boolean>;
+  /** The version of the extension whose client said that it obeys the choice. */
+  obeyedSince: string | null;
 }
 
 export interface SelfUpdate {
@@ -180,8 +184,12 @@ export class FakeHub {
   hubFeed: { version: string } | null = { version: '2.0.0' };
   hubFeedError: string | null = null;
   selfUpdate: SelfUpdate | null = null;
+  /** False makes it a hub before 2.2: it keeps no choice of automatic updates and does not know the action. */
+  keepsAutoUpdates = true;
   /** Every request that reached the hub, with its answer. */
   readonly calls: HubCall[] = [];
+  /** What happens on the machine right before the hub answers the next request of an action. Each runs once. */
+  readonly before = new Map<string, () => void>();
   private readonly products = new Map<string, FakeProduct>();
   private counter = 0;
 
@@ -191,6 +199,7 @@ export class FakeHub {
     const product: FakeProduct = {
       id, host, player: null, config: null, feed: null, feedError: 'HTTP_404', feedStale: false, feedCheckedAt: null, requiredHubVersion: null,
       journal: null, proof: null, foreignState: false, locked: false, folderRefusal: null, executorFails: false,
+      autoUpdates: {}, obeyedSince: null,
     };
     this.products.set(host, product);
     return product;
@@ -280,6 +289,26 @@ export class FakeHub {
     journal.lastProgressAt = this.now();
   }
 
+  /** "Update" in the hub window, or another browser: the whole update happens without this client. */
+  updateElsewhere(product: FakeProduct): void {
+    if (!product.config || !product.feed) throw new Error('Nothing to install.');
+    product.journal = {
+      operationId: '11111111-2222-4333-8444-555555555555', status: 'queued', version: product.feed.version, errorCode: null, errorMessage: null,
+      startedAt: this.now(), lastProgressAt: this.now(), previousVersion: this.disk.version(product.config.folder),
+      confirmProofFile: null, confirmNonce: null, installPath: product.config.folder, lastWorkingVersion: null,
+    };
+    this.swap(product);
+  }
+
+  /** "Go back" in the hub window (RollbackCore). */
+  rollback(product: FakeProduct, version: string): void {
+    const journal = product.journal;
+    if (!journal || !product.config) throw new Error('Nothing to roll back.');
+    product.config.skippedVersion = this.disk.version(product.config.folder);
+    this.disk.setVersion(journal.installPath, version);
+    Object.assign(journal, { status: 'failed', errorCode: 'ROLLED_BACK', errorMessage: 'Rolled back in Extension Hub.', lastProgressAt: this.now(), lastWorkingVersion: null });
+  }
+
   fail(product: FakeProduct, code: string, status: 'failed' | 'recovery_required' = 'failed'): void {
     if (!product.journal) throw new Error('No update is running.');
     product.journal.status = status;
@@ -299,6 +328,9 @@ export class FakeHub {
   // ---- protocol v2 ----
 
   handle(product: FakeProduct, request: Record<string, unknown>): Record<string, unknown> {
+    const event = this.before.get(String(request.action));
+    this.before.delete(String(request.action));
+    event?.();
     const answer = this.answer(product, request);
     this.calls.push({ action: String(request.action), request, answer });
     return answer;
@@ -319,7 +351,20 @@ export class FakeHub {
     const busy = () => error('UPDATE_IN_PROGRESS', 'Another update operation is already running.');
     const notLoaded = () => error('FOLDER_NOT_LOADED', 'The browser loads this extension from another folder. Connect that folder in Extension Hub.');
 
-    switch (request.action) {
+    const chosen = () => (this.keepsAutoUpdates && config ? { ...product.autoUpdates } : null);
+    if (config && ['hello', 'status', 'check'].includes(String(request.action)) && str('obeysAutoUpdates') === this.disk.version(config.folder))
+      product.obeyedSince = str('obeysAutoUpdates');
+
+    switch (this.keepsAutoUpdates || request.action !== 'auto_update' ? request.action : null) {
+      case 'auto_update': {
+        const target = str('target');
+        if ((target !== 'extension' && !(target === 'mediaPlayerSuite' && product.player)) || typeof request.value !== 'boolean')
+          return error('REQUEST_INVALID', 'The choice names no component of this product.');
+        if (!config) return notConnected();
+        product.autoUpdates[target] = request.value;
+        return respond(true, { autoUpdates: chosen() });
+      }
+
       case 'hello':
       case 'status': {
         if (!config) return respond(true, { connected: false, foreignState: product.foreignState ? true : null, hubUpdate: this.hubUpdateView() });
@@ -335,6 +380,7 @@ export class FakeHub {
           proofFile,
           operation: this.operationView(product),
           hubUpdate: this.hubUpdateView(),
+          autoUpdates: chosen(),
           // Only the cached catalog: hello and status never wait for the network.
           components: this.componentsView(product, product.player ? this.cachedComponentFeed(product.player) : null),
         });
@@ -369,6 +415,7 @@ export class FakeHub {
             updateAvailable: hubLatest !== null && compare(hubLatest, this.version) > 0,
             feedError: this.hubFeedError,
           },
+          autoUpdates: chosen(),
           components: components ? this.componentsView(product, components) : null,
         });
       }

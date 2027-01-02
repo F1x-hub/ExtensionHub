@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru" data-os="win">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Extension Hub: макет окна</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="hub.css">
+  <link rel="stylesheet" href="stage.css">
+</head>
+<body>
+  <!-- The switcher belongs to the mockup, not to the window. -->
+  <form id="panel" aria-label="Переключатели макета">
+    <fieldset><legend>Система</legend>
+      <label><input type="radio" name="os" value="win" data-choice="os"><span>Windows</span></label>
+      <label><input type="radio" name="os" value="mac" data-choice="os"><span>macOS</span></label>
+    </fieldset>
+    <label class="field">Состояние <select id="state" data-choice="state"></select></label>
+    <fieldset><legend>Язык</legend>
+      <label><input type="radio" name="lang" value="ru" data-choice="lang"><span>Русский</span></label>
+      <label><input type="radio" name="lang" value="en" data-choice="lang"><span>English</span></label>
+    </fieldset>
+    <fieldset><legend>Тема</legend>
+      <label><input type="radio" name="theme" value="system" data-choice="theme"><span>Система</span></label>
+      <label><input type="radio" name="theme" value="light" data-choice="theme"><span>Светлая</span></label>
+      <label><input type="radio" name="theme" value="dark" data-choice="theme"><span>Тёмная</span></label>
+    </fieldset>
+    <label class="field">Размер <select data-choice="size"><option value="min">Наименьший</option><option value="usual">Обычный</option><option value="large">Большой</option></select></label>
+    <label class="check"><input type="checkbox" data-choice="notes"> Что умеет хаб (в настройках)</label>
+    <button id="restart" type="button">Начать заново</button>
+  </form>
+
+  <div id="desk">
+    <div id="menubar"></div>
+    <div id="window" class="frame">
+      <div class="caption" aria-hidden="true">
+        <span class="caption-icon"></span><span class="caption-title">Extension Hub</span>
+        <span class="caption-buttons"><i class="minimize"></i><i class="maximize"></i><i class="close"></i></span>
+      </div>
+      <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div id="app" class="app" data-window="main"></div>
+    </div>
+    <div id="settings-window" class="frame" hidden>
+      <div class="lights"><button id="settings-close" type="button" aria-label="Закрыть окно настроек"></button><i></i><i></i></div>
+      <div id="settings-app" class="app" data-window="settings"></div>
+    </div>
+  </div>
+  <dialog id="picker"></dialog>
+
+  <script src="texts.js"></script>
+  <script src="icons.js"></script>
+  <script src="hub.js"></script>
+  <script src="states.js"></script>
+  <script src="stage.js"></script>
+</body>
+</html>

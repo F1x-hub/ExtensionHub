@@ -1,0 +1,2074 @@
+<!DOCTYPE html>
+<html lang="ru" data-os="win">
+<head>
+  <!-- Made by mockup/bundle.mjs. Change the files in mockup/, not this one. -->
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Extension Hub: макет окна</title>
+  <link rel="icon" href="data:,">
+  <style>
+/* The hub window. One set of components; [data-os] gives them the metrics and
+   the materials of the system, [data-theme] the colours. Everything below the
+   tokens is shared, except the short "as on Windows" and "as on macOS" parts. */
+
+/* ---- tokens: Windows 11 ---- */
+:root[data-os="win"] {
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-title: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --size: 14px; --line: 20px; --size-small: 12px; --line-small: 16px; --size-title: 20px; --line-title: 28px;
+  --strong: 600;
+  --control: 32px; --control-small: 28px; --control-x: 12px; --radius-control: 4px; --radius-card: 4px; --radius-float: 8px; --radius-mark: 6px;
+  --gutter: 20px; --row-x: 16px; --row-y: 11px; --row-gap: 4px; --head: 64px;
+  --icon-stroke: 1.1; --press: none;
+}
+:root[data-os="win"][data-theme="light"] {
+  --base: #f3f3f3; --card: #fbfbfb; --card-hover: #f6f6f6; --card-line: #e3e3e3; --inner: #f6f6f6; --split: #e9e9e9;
+  --text: #1b1b1b; --muted: #5c5c5c; --accent: #005fb8; --accent-hover: #196ebf; --on-accent: #ffffff; --link: #003e92;
+  --button: #fefefe; --button-hover: #f7f7f7; --button-line: #dcdcdc; --button-edge: #c6c6c6; --hover: rgb(0 0 0 / .045); --pressed: rgb(0 0 0 / .03);
+  --float: #fbfbfb; --float-foot: #f3f3f3; --float-line: #d6d6d6; --scrim: rgb(0 0 0 / .32); --shadow: 0 8px 24px rgb(0 0 0 / .16);
+  --bad: #b3261e; --bad-fill: #fde7e9; --bad-line: #f0c6c9; --warn: #7a4f00; --warn-fill: #fff4ce; --warn-line: #ebdcaa; --info: #005fb8; --info-fill: #f1f6fb; --info-line: #d5e3f0;
+  --switch-off: #6b6b6b; --mark: #1b1b1b; --on-mark: #ffffff; --mark-accent: #7db7ff; --focus: #1b1b1b;
+}
+:root[data-os="win"][data-theme="dark"] {
+  --base: #202020; --card: #2b2b2b; --card-hover: #313131; --card-line: #3a3a3a; --inner: #262626; --split: #3a3a3a;
+  --text: #ffffff; --muted: #c4c4c4; --accent: #60cdff; --accent-hover: #59bce9; --on-accent: #00131c; --link: #99ebff;
+  --button: #363636; --button-hover: #3c3c3c; --button-line: #454545; --button-edge: #3d3d3d; --hover: rgb(255 255 255 / .07); --pressed: rgb(255 255 255 / .04);
+  --float: #2c2c2c; --float-foot: #202020; --float-line: #474747; --scrim: rgb(0 0 0 / .45); --shadow: 0 8px 24px rgb(0 0 0 / .45);
+  --bad: #ff99a4; --bad-fill: #442726; --bad-line: #5e3836; --warn: #fce100; --warn-fill: #433519; --warn-line: #5d4b25; --info: #60cdff; --info-fill: #272f35; --info-line: #38454e;
+  --switch-off: #9e9e9e; --mark: #f4f4f4; --on-mark: #1b1b1b; --mark-accent: #2f7fe0; --focus: #ffffff;
+}
+
+/* ---- tokens: macOS ---- */
+:root[data-os="mac"] {
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Helvetica Neue", "Segoe UI", sans-serif;
+  --font-title: var(--font);
+  --size: 13px; --line: 18px; --size-small: 11px; --line-small: 14px; --size-title: 15px; --line-title: 20px;
+  --strong: 600;
+  --control: 26px; --control-small: 22px; --control-x: 11px; --radius-control: 6px; --radius-card: 10px; --radius-float: 10px; --radius-mark: 8px;
+  --gutter: 20px; --row-x: 12px; --row-y: 9px; --row-gap: 0px; --head: 52px;
+  --icon-stroke: 1.45;
+}
+:root[data-os="mac"][data-theme="light"] {
+  --base: #f2f2f2; --card: #fcfcfc; --card-hover: #fcfcfc; --card-line: #dfdfe1; --inner: #f5f5f6; --split: #e7e7e9;
+  --text: #1d1d1f; --muted: #62626a; --accent: #0066d6; --accent-hover: #0066d6; --on-accent: #ffffff; --link: #0058b8;
+  --button: #ffffff; --button-hover: #ffffff; --button-line: #d4d4d8; --button-edge: #c5c5ca; --hover: rgb(0 0 0 / .06); --pressed: rgb(0 0 0 / .1);
+  --float: #f8f8f9; --float-foot: transparent; --float-line: #cfcfd3; --scrim: rgb(0 0 0 / .2); --shadow: 0 12px 36px rgb(0 0 0 / .24);
+  --bad: #b3261e; --bad-fill: #fdeeed; --bad-line: #f1cfcc; --warn: #7d4b00; --warn-fill: #fdf3df; --warn-line: #eedcb8; --info: #0058b8; --info-fill: #eef4fc; --info-line: #d3e1f4;
+  --switch-off: #b9b9be; --mark: #1d1d1f; --on-mark: #ffffff; --mark-accent: #7db7ff; --focus: #5b9fec;
+}
+:root[data-os="mac"][data-theme="dark"] {
+  --base: #1f1f20; --card: #2a2a2c; --card-hover: #2a2a2c; --card-line: #3b3b3e; --inner: #242426; --split: #39393c;
+  --text: #f2f2f4; --muted: #a9a9b0; --accent: #0a69de; --accent-hover: #0a69de; --on-accent: #ffffff; --link: #73b3ff;
+  --button: #454548; --button-hover: #454548; --button-line: #545458; --button-edge: #3c3c3f; --hover: rgb(255 255 255 / .09); --pressed: rgb(255 255 255 / .15);
+  --float: #323234; --float-foot: transparent; --float-line: #57575b; --scrim: rgb(0 0 0 / .4); --shadow: 0 12px 36px rgb(0 0 0 / .55);
+  --bad: #ffa59e; --bad-fill: #3d2726; --bad-line: #583533; --warn: #ffc65c; --warn-fill: #3a301d; --warn-line: #54462a; --info: #73b3ff; --info-fill: #252e3a; --info-line: #364556;
+  --switch-off: #6a6a6f; --mark: #ececee; --on-mark: #1d1d1f; --mark-accent: #2f7fe0; --focus: #4a90e2;
+}
+
+/* ---- base ---- */
+.app, .app *, .menu, .menu * { box-sizing: border-box; }
+.app [hidden] { display: none !important; }
+.app {
+  position: relative; container: app / inline-size; min-inline-size: 0; overflow: hidden;
+  background: var(--base); color: var(--text); font: 400 var(--size)/var(--line) var(--font);
+  -webkit-font-smoothing: antialiased; cursor: default; user-select: none;
+}
+.app h1, .app h2, .app h3, .app p, .app ul, .app ol, .app dl, .app dd { margin: 0; padding: 0; }
+.app ul { list-style: none; }
+.app p { text-wrap: pretty; }
+.view { display: flex; flex-direction: column; block-size: 100%; }
+.scroll { flex: 1; min-block-size: 0; overflow: auto; }
+.content { display: grid; gap: 12px; max-inline-size: 860px; margin-inline: auto; padding: 4px var(--gutter) 20px; }
+.muted { color: var(--muted); }
+.path, .info-text, .release-notes { user-select: text; cursor: text; }
+
+.icon { flex: none; inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
+.icon .solid { fill: currentColor; stroke: none; }
+
+.mark { flex: none; display: block; inline-size: 32px; block-size: 32px; border-radius: var(--radius-mark); background: var(--mark); color: var(--on-mark); }
+.mark-art { display: block; inline-size: 100%; block-size: 100%; fill: currentColor; }
+.mark-art .cut { fill: var(--mark); }
+.mark-art .line { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.mark-art .accent { fill: var(--mark-accent); }
+
+/* ---- controls ---- */
+.button {
+  appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; max-inline-size: 100%;
+  min-block-size: var(--control); padding: 3px var(--control-x); border: 1px solid var(--button-line); border-block-end-color: var(--button-edge); border-radius: var(--radius-control);
+  background: var(--button); color: var(--text); font: inherit; line-height: calc(var(--line) - 2px); text-align: center; cursor: default;
+}
+.button:hover { background: var(--button-hover); }
+.button:active { background: var(--button-hover); color: var(--muted); }
+.button.primary { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+.button.primary:hover { background: var(--accent-hover); }
+.button.primary:active { opacity: .82; }
+.button.small { min-block-size: var(--control-small); }
+.button.danger { color: var(--bad); }
+.button.primary.danger { background: #b3261e; color: #fff; }
+.button.idle { visibility: hidden; }
+.icon-button {
+  appearance: none; flex: none; display: grid; place-items: center; inline-size: var(--control); block-size: var(--control); padding: 0;
+  border: 0; border-radius: var(--radius-control); background: none; color: var(--text); cursor: default;
+}
+.icon-button:hover { background: var(--hover); }
+.icon-button:active { background: var(--pressed); }
+.icon-button:disabled { opacity: .36; background: none; }
+.icon-button.spinning .icon { animation: hub-turn 1s linear infinite; }
+.link { appearance: none; justify-self: start; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--link); font: inherit; text-align: start; cursor: pointer; }
+.link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.select { position: relative; display: inline-flex; align-items: center; }
+.select select {
+  appearance: none; min-block-size: var(--control); min-inline-size: 150px; padding: 3px 34px 3px 11px; border: 1px solid var(--button-line); border-block-end-color: var(--button-edge);
+  border-radius: var(--radius-control); background: var(--button); color: var(--text); font: inherit; line-height: calc(var(--line) - 2px); cursor: default;
+}
+.select select option { background: var(--float); color: var(--text); }
+.select .icon { position: absolute; inset-inline-end: 10px; pointer-events: none; inline-size: 14px; }
+
+.switch { display: inline-flex; align-items: center; gap: 10px; }
+.switch-text { min-inline-size: 30px; text-align: end; }
+.switch input { appearance: none; position: relative; flex: none; margin: 0; inline-size: 40px; block-size: 20px; border: 1px solid var(--switch-off); border-radius: 10px; background: none; transition: background-color .12s ease-out; }
+.switch input::after { content: ""; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; inline-size: 12px; block-size: 12px; border-radius: 6px; background: var(--switch-off); transition: translate .14s ease-out; }
+.switch input:checked { border-color: var(--accent); background: var(--accent); }
+.switch input:checked::after { background: var(--on-accent); translate: 20px 0; }
+
+.app :focus-visible, .menu :focus-visible, .app .keep-focus:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+.app :focus:not(:focus-visible):not(.keep-focus) { outline: none; }
+.menu, .menu .menu-item { outline: none; }
+
+/* ---- head ---- */
+.head { flex: none; display: flex; align-items: center; gap: 12px; min-block-size: var(--head); padding: 8px var(--gutter); }
+.head-text { flex: 1; min-inline-size: 0; }
+.head h1 { font: var(--strong) var(--size-title)/var(--line-title) var(--font-title); text-wrap: balance; }
+.head p { color: var(--muted); font-size: var(--size-small); line-height: var(--line-small); min-block-size: var(--line-small); }
+.head-actions { display: flex; align-items: center; gap: 4px; }
+.head-actions .primary { margin-inline-end: 8px; }
+
+/* ---- rows ---- */
+.group { display: grid; gap: var(--row-gap); }
+.row { min-inline-size: 0; }
+.row-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 16px; align-items: center; column-gap: 14px; padding: var(--row-y) var(--row-x); }
+.row-head { appearance: none; display: grid; justify-items: start; min-inline-size: 0; padding: 0; border: 0; border-radius: 3px; background: none; color: inherit; font: inherit; text-align: start; cursor: default; }
+.row-title { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+.row-name { font-weight: var(--strong); }
+.row-version { color: var(--muted); font-variant-numeric: tabular-nums; }
+.row-line { display: flex; align-items: flex-start; gap: 6px; color: var(--muted); font-size: var(--line-size, var(--size-small)); line-height: var(--line-small); }
+.row-line .icon, .row-line .spinner { inline-size: 13px; block-size: 13px; margin-block-start: calc((var(--line-small) - 13px) / 2); }
+.row-line[data-tone="bad"] { color: var(--bad); }
+.row-line[data-tone="warn"] { color: var(--warn); }
+.row-line[data-tone="info"], .row-line[data-tone="busy"] { color: var(--text); }
+.row-actions { display: flex; align-items: center; gap: 4px; }
+.row-chevron { display: grid; color: var(--muted); }
+.row-chevron .icon { transition: rotate .16s ease-out; }
+.row-chevron.none { visibility: hidden; }
+.row-details { display: grid; gap: 12px; padding: 14px var(--row-x) 16px; border-block-start: 1px solid var(--split); }
+.row.fresh .row-details { animation: hub-open .16s ease-out; }
+
+.spinner { flex: none; display: block; border: 1.6px solid var(--card-line); border-block-start-color: var(--accent); border-radius: 50%; animation: hub-turn .9s linear infinite; }
+.bar { block-size: 3px; margin: -3px var(--row-x) 8px calc(var(--row-x) + 46px); border-radius: 1.5px; background: var(--split); overflow: hidden; }
+.bar-fill { display: block; block-size: 100%; border-radius: inherit; background: var(--accent); transition: inline-size .25s linear; }
+.bar.moving .bar-fill { inline-size: 32%; animation: hub-slide 1.5s ease-in-out infinite; }
+
+/* ---- messages ---- */
+.info { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--card-line); border-radius: var(--radius-control); background: var(--inner); }
+.info-icon { margin-block-start: calc((var(--line) - 16px) / 2); color: var(--muted); }
+.info-actions { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px; }
+.info[data-tone="bad"] { border-color: var(--bad-line); background: var(--bad-fill); }
+.info[data-tone="bad"] .info-icon { color: var(--bad); }
+.info[data-tone="warn"] { border-color: var(--warn-line); background: var(--warn-fill); }
+.info[data-tone="warn"] .info-icon { color: var(--warn); }
+.info[data-tone="info"] { border-color: var(--info-line); background: var(--info-fill); }
+.info[data-tone="info"] .info-icon { color: var(--info); }
+.empty { padding: 20px var(--row-x); color: var(--muted); text-align: center; }
+.lead, .foot { color: var(--muted); }
+.foot { font-size: var(--size-small); text-align: center; }
+
+.facts { display: grid; gap: 8px; }
+.fact { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 12px; align-items: baseline; }
+.fact dt { color: var(--muted); }
+.path-line { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
+.path-line > .path { min-inline-size: 0; overflow-wrap: anywhere; }
+.path-line > .button { margin-inline-start: auto; }
+.path-actions { display: flex; flex: none; margin-block: -6px; }
+.path-actions .icon-button { inline-size: var(--control-small); block-size: var(--control-small); color: var(--muted); }
+
+.steps { display: grid; gap: 8px; }
+.steps h3 { font-size: inherit; font-weight: var(--strong); }
+.app .steps ol { display: grid; gap: 6px; padding-inline-start: 20px; }
+.steps li .link { margin-inline-start: 8px; }
+
+/* ---- hidden components ---- */
+.hidden { display: grid; gap: 6px; }
+.hidden-head { appearance: none; display: flex; align-items: center; gap: 8px; inline-size: fit-content; max-inline-size: 100%; margin-inline-start: calc(var(--row-x) - 8px); padding: 5px 8px; border: 0; border-radius: var(--radius-control); background: none; color: var(--muted); font: inherit; text-align: start; cursor: default; }
+.hidden-head:hover { background: var(--hover); }
+.hidden-head[data-tone="bad"] { color: var(--bad); }
+.hidden-head[data-tone="warn"] { color: var(--warn); }
+.hidden-head .chevron { inline-size: 13px; transition: rotate .16s ease-out; }
+.hidden.open .chevron { rotate: 180deg; }
+
+/* ---- settings ---- */
+.settings-body { flex: 1; min-block-size: 0; display: flex; }
+.page { align-content: start; }
+.page-title { font: var(--strong) var(--size-title)/var(--line-title) var(--font-title); }
+.group-title { font-size: inherit; font-weight: var(--strong); margin-block-end: -6px; }
+.setting { position: relative; display: flex; align-items: center; gap: 14px; min-block-size: 56px; padding: var(--row-y) var(--row-x); }
+.setting-text { flex: 1; display: grid; min-inline-size: 0; }
+.setting-text .muted { font-size: var(--size-small); line-height: var(--line-small); }
+.setting-control { display: flex; align-items: center; gap: 4px; flex: none; }
+.setting-control .switch { margin-inline-start: 8px; }
+.page-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.grip { display: grid; margin-inline: -4px -6px; color: var(--muted); cursor: grab; }
+.setting.dragged { opacity: .45; }
+.setting.drop-before::before, .setting.drop-after::before { content: ""; position: absolute; inset-inline: 0; block-size: 2px; background: var(--accent); }
+.setting.drop-before::before { inset-block-start: -3px; }
+.setting.drop-after::before { inset-block-end: -3px; }
+.former { margin-inline-start: 4px; font-size: var(--size-small); font-weight: 400; color: var(--muted); }
+.folder .path-line { font-size: var(--size-small); line-height: var(--line-small); color: var(--muted); }
+.about { display: flex; align-items: center; gap: 16px; padding-block: 4px 8px; }
+.about .mark { inline-size: 48px; block-size: 48px; border-radius: calc(var(--radius-mark) * 1.5); }
+.about-text { flex: 1; display: grid; }
+.about-name { font: var(--strong) var(--size-title)/var(--line-title) var(--font-title); }
+
+/* ---- menus, dialogs, toasts ---- */
+.menu {
+  position: absolute; z-index: 20; inset-inline-start: 0; inset-block-start: 0; min-inline-size: 200px; max-inline-size: 340px; padding: 4px; border: 1px solid var(--float-line); border-radius: var(--radius-float);
+  background: var(--float); color: var(--text); box-shadow: var(--shadow); font: 400 var(--size)/var(--line) var(--font); animation: hub-menu .1s ease-out;
+}
+.menu-item { appearance: none; display: flex; align-items: center; gap: 12px; inline-size: 100%; min-block-size: 32px; padding: 4px 11px; border: 0; border-radius: var(--radius-control); background: none; color: inherit; font: inherit; text-align: start; cursor: default; }
+.menu-icon { flex: none; display: grid; inline-size: 16px; min-block-size: 16px; }
+.menu-label { flex: 1; }
+.menu-hint { color: var(--muted); }
+.menu-item:focus { background: var(--hover); }
+.menu-item:disabled { opacity: .42; }
+.menu-line { block-size: 1px; margin: 4px; background: var(--split); }
+
+.scrim { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: 24px 16px; overflow: auto; background: var(--scrim); }
+.dialog { inline-size: min(460px, 100%); border: 1px solid var(--float-line); border-radius: var(--radius-float); background: var(--float); box-shadow: var(--shadow); overflow: hidden; }
+.scrim.enter { animation: hub-fade .14s ease-out; }
+.scrim.enter .dialog { animation: hub-dialog .16s ease-out; }
+.dialog-body { display: grid; gap: 12px; padding: 20px 24px; }
+.dialog h2 { font: var(--strong) var(--size-title)/var(--line-title) var(--font-title); }
+.dialog-actions { display: flex; gap: 8px; padding: 20px 24px; background: var(--float-foot); }
+.path-field { display: flex; align-items: center; gap: 8px; padding: 5px 5px 5px 11px; border: 1px solid var(--button-line); border-radius: var(--radius-control); background: var(--inner); }
+.path-field .path { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+
+.toast-place { position: absolute; inset-inline: 16px; inset-block-end: 16px; z-index: 15; display: grid; justify-items: center; pointer-events: none; }
+.toast { display: flex; align-items: flex-start; gap: 10px; max-inline-size: 520px; padding: 10px 14px; border: 1px solid var(--float-line); border-radius: var(--radius-float); background: var(--float); box-shadow: var(--shadow); pointer-events: auto; }
+.toast > .icon { margin-block-start: calc((var(--line) - 16px) / 2); color: var(--muted); }
+.toast.bad > .icon { color: var(--bad); }
+.toast .link { flex: none; margin-inline-start: 6px; }
+
+/* ---- as on Windows 11: separate cards, navigation on the left ---- */
+[data-os="win"] :is(.row, .setting) { border: 1px solid var(--card-line); border-radius: var(--radius-card); background: var(--card); }
+[data-os="win"] .row:not(.open) .row-main:hover { background: var(--card-hover); }
+[data-os="win"] .row.open .row-chevron .icon { rotate: 180deg; }
+[data-os="win"] .hub-group { margin-block-start: 4px; }
+[data-os="win"] .settings-head { gap: 8px; padding-inline-start: 12px; min-block-size: 52px; }
+[data-os="win"] .settings-head h1 { font-size: var(--size); line-height: var(--line); font-weight: 400; }
+[data-os="win"] .tabs { flex: none; display: grid; align-content: start; gap: 4px; inline-size: 184px; padding: 4px 8px; }
+[data-os="win"] .tab { appearance: none; position: relative; display: flex; align-items: center; gap: 14px; min-block-size: 36px; padding: 4px 12px; border: 0; border-radius: var(--radius-control); background: none; color: var(--text); font: inherit; text-align: start; cursor: default; }
+[data-os="win"] .tab:hover, [data-os="win"] .tab[aria-selected="true"] { background: var(--hover); }
+[data-os="win"] .tab[aria-selected="true"]::before { content: ""; position: absolute; inset-inline-start: 0; inset-block: 10px; inline-size: 3px; border-radius: 1.5px; background: var(--accent); }
+[data-os="win"] .dialog-actions > .button { flex: 1; }
+[data-os="win"] .dialog-actions { border-block-start: 1px solid var(--split); }
+
+/* ---- as on macOS: one grouped box, disclosure on the left, toolbar tabs ---- */
+[data-os="mac"] .group { border: 1px solid var(--card-line); border-radius: var(--radius-card); background: var(--card); overflow: clip; }
+[data-os="mac"] .group > * + * { position: relative; }
+[data-os="mac"] .group > * + *::after { content: ""; position: absolute; inset-block-start: 0; inset-inline: var(--row-x); block-size: 1px; background: var(--split); }
+[data-os="mac"] .row-main { grid-template-columns: 14px auto minmax(0, 1fr) auto; column-gap: 10px; }
+[data-os="mac"] .row-chevron { order: -1; }
+[data-os="mac"] .row-chevron .icon { inline-size: 14px; rotate: -90deg; }
+[data-os="mac"] .row.open .row-chevron .icon { rotate: 0deg; }
+[data-os="mac"] .row-details { padding-inline-start: calc(var(--row-x) + 66px); padding-block: 2px 14px; border: 0; }
+[data-os="mac"] .bar { block-size: 4px; margin-inline-start: calc(var(--row-x) + 66px); border-radius: 2px; }
+[data-os="mac"] .row-line .spinner { border-width: 1.8px; }
+[data-os="mac"] .head { padding-inline: 88px 12px; }
+[data-os="mac"] .head h1 { font-size: 13px; line-height: 17px; }
+[data-os="mac"] .head p { line-height: 15px; }
+[data-os="mac"] .button { box-shadow: 0 1px 1px rgb(0 0 0 / .06); }
+[data-os="mac"] .icon-button { block-size: 28px; inline-size: 30px; color: var(--muted); }
+[data-os="mac"] .icon-button:hover { color: var(--text); }
+[data-os="mac"] :is(.app, .menu) :focus-visible, [data-os="mac"] .app .keep-focus:focus { outline: 3px solid color-mix(in srgb, var(--focus) 75%, transparent); outline-offset: 0; }
+[data-os="mac"] .select .icon { inset-inline-end: 5px; inline-size: 16px; block-size: 16px; border-radius: 4px; background: var(--accent); color: var(--on-accent); }
+[data-os="mac"] .switch input { inline-size: 32px; block-size: 18px; border: 0; border-radius: 9px; background: var(--switch-off); }
+[data-os="mac"] .switch input::after { inset-block-start: 2px; inset-inline-start: 2px; inline-size: 14px; block-size: 14px; border-radius: 7px; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .3); }
+[data-os="mac"] .switch input:checked { background: var(--accent); }
+[data-os="mac"] .switch input:checked::after { background: #fff; translate: 14px 0; }
+[data-os="mac"] .menu { padding: 5px; }
+[data-os="mac"] .menu-item { min-block-size: 24px; padding: 3px 9px; gap: 8px; }
+[data-os="mac"] .menu-icon .icon { inline-size: 12px; block-size: 12px; margin: auto; }
+[data-os="mac"] .menu-item:focus { background: var(--accent); color: var(--on-accent); }
+[data-os="mac"] .menu-item:focus .menu-hint { color: inherit; }
+[data-os="mac"] .menu-line { margin: 5px 9px; }
+[data-os="mac"] .settings-head { min-block-size: 38px; padding: 10px 88px 0; justify-content: center; }
+[data-os="mac"] .settings-body { flex-direction: column; }
+[data-os="mac"] .tabs { flex: none; display: flex; justify-content: center; gap: 2px; padding: 4px 12px 10px; border-block-end: 1px solid var(--card-line); }
+[data-os="mac"] .tab { appearance: none; display: grid; justify-items: center; gap: 3px; min-inline-size: 74px; padding: 5px 8px 4px; border: 0; border-radius: var(--radius-control); background: none; color: var(--muted); font: inherit; font-size: 11px; line-height: 14px; cursor: default; }
+[data-os="mac"] .tab .icon { inline-size: 20px; block-size: 20px; stroke-width: 1.2; }
+[data-os="mac"] .tab[aria-selected="true"] { background: var(--hover); color: var(--link); }
+[data-os="mac"] .page { padding-block: 16px 20px; }
+[data-os="mac"] .setting { min-block-size: 42px; }
+[data-os="mac"] .setting .mark { inline-size: 26px; block-size: 26px; border-radius: 6px; }
+[data-os="mac"] .dialog { inline-size: min(430px, 100%); }
+[data-os="mac"] .dialog-body { gap: 10px; padding: 20px 20px 4px; }
+[data-os="mac"] .dialog-actions { justify-content: flex-end; padding: 16px 20px 20px; }
+[data-os="mac"] .dialog-actions > .button { min-inline-size: 78px; }
+[data-os="mac"] [data-kind="alert"] .dialog { inline-size: min(290px, 100%); }
+[data-os="mac"] [data-kind="alert"] .dialog-body { justify-items: center; text-align: center; }
+[data-os="mac"] [data-kind="alert"] .dialog-body .mark { inline-size: 52px; block-size: 52px; border-radius: 12px; }
+[data-os="mac"] [data-kind="alert"] .dialog-body h2 { font-size: 13px; line-height: 18px; }
+[data-os="mac"] [data-kind="alert"] .dialog-body p { font-size: 12px; line-height: 16px; }
+[data-os="mac"] [data-kind="alert"] .dialog-actions > .button { flex: 1; }
+
+/* ---- small windows ---- */
+@container app (width < 560px) {
+  .content { padding-inline: 12px; }
+  .head { padding-inline: 16px 12px; }
+  .fact { grid-template-columns: minmax(0, 1fr); }
+  .row-main { column-gap: 12px; padding-inline: 12px; }
+  .row-details { padding-inline: 12px; }
+  [data-os="mac"] .row-details { padding-inline-start: 12px; }
+  .info-actions { grid-column: 1 / -1; }
+  [data-os="win"] .settings-body { flex-direction: column; }
+  [data-os="win"] .tabs { display: flex; inline-size: auto; gap: 0; padding: 4px 12px 8px; overflow-x: auto; scrollbar-width: none; }
+  [data-os="win"] .tab { flex: none; gap: 8px; padding-inline: 10px; }
+  [data-os="win"] .tab .icon { display: none; }
+  [data-os="win"] .tab[aria-selected="true"]::before { inset-inline: 10px; inset-block: auto 2px; inline-size: auto; block-size: 3px; }
+  .setting { flex-wrap: wrap; gap: 8px 12px; }
+  .setting:not(:has(.mark)) .setting-text { flex-basis: 180px; }
+  .page-foot { flex-wrap: wrap; }
+}
+
+/* ---- motion and contrast ---- */
+@keyframes hub-turn { to { transform: rotate(360deg); } }
+@keyframes hub-slide { from { transform: translateX(-110%); } to { transform: translateX(330%); } }
+@keyframes hub-open { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes hub-menu { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes hub-fade { from { opacity: 0; } }
+@keyframes hub-dialog { from { opacity: 0; transform: scale(.98); } }
+@media (prefers-reduced-motion: reduce) {
+  .app *, .menu { animation: none !important; transition: none !important; }
+  .bar.moving .bar-fill { inline-size: 100%; opacity: .5; }
+}
+@media (forced-colors: active) {
+  .switch input:checked, .bar-fill, .tab[aria-selected="true"]::before { forced-color-adjust: none; background: Highlight; }
+  .mark { border: 1px solid CanvasText; }
+}
+</style>
+  <style>
+/* Mockup only: the switcher, the desk and what the system draws itself. */
+* { box-sizing: border-box; }
+html, body { margin: 0; block-size: 100%; }
+body { display: flex; flex-direction: column; background: #8d949c; font: 13px/18px "Segoe UI", system-ui, sans-serif; }
+[data-theme="dark"] body { background: #3c4147; }
+[hidden] { display: none !important; }
+
+#panel { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 9px 16px; background: #15181b; color: #e8eaec; color-scheme: dark; }
+.bare #panel { display: none; }
+#panel fieldset { display: flex; align-items: center; margin: 0; padding: 0; border: 0; }
+#panel legend { float: left; margin-inline-end: 8px; padding: 0; color: #a9b0b7; }
+#panel .field { display: flex; align-items: center; gap: 8px; color: #a9b0b7; }
+#panel fieldset label { position: relative; }
+#panel fieldset input { position: absolute; inset: 0; margin: 0; opacity: 0; }
+#panel fieldset span { display: block; padding: 4px 10px; border: 1px solid #454c53; margin-inline-start: -1px; }
+#panel fieldset label:first-of-type span { border-radius: 5px 0 0 5px; }
+#panel fieldset label:last-of-type span { border-radius: 0 5px 5px 0; }
+#panel fieldset input:checked + span { background: #e8eaec; border-color: #e8eaec; color: #15181b; }
+#panel fieldset input:focus-visible + span, #panel :is(select, button, .check input):focus-visible { outline: 2px solid #7db7ff; outline-offset: 1px; }
+#panel select, #panel button { padding: 4px 10px; border: 1px solid #454c53; border-radius: 5px; background: #24292e; color: #e8eaec; font: inherit; }
+#panel .check { display: flex; align-items: center; gap: 6px; }
+
+#desk { position: relative; flex: 1; min-block-size: 0; overflow: auto; display: grid; place-items: center; padding: 32px; }
+.bare #desk { padding: 20px; }
+[data-os="mac"] #desk { padding-block-start: 56px; }
+.frame { position: relative; grid-area: 1 / 1; display: flex; flex-direction: column; max-inline-size: 100%; overflow: hidden; resize: both; background: var(--base); }
+.frame .app { flex: 1; min-block-size: 0; }
+
+/* Windows: the system's own title bar, tinted with the page colour. */
+[data-os="win"] .frame { border: 1px solid #6f6f6f; border-radius: 8px; box-shadow: 0 24px 56px rgb(0 0 0 / .34); }
+.caption { flex: none; display: none; align-items: center; block-size: 32px; padding-inline-start: 14px; background: var(--base); color: var(--text); font: 12px/16px "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+[data-os="win"] .caption { display: flex; }
+.caption-icon { inline-size: 16px; block-size: 16px; margin-inline-end: 10px; border-radius: 3px; background: linear-gradient(var(--mark-accent) 0 0) 50% 4px / 10px 3px no-repeat, linear-gradient(var(--on-mark) 0 0) 50% 9px / 10px 3px no-repeat, var(--mark); }
+.caption-title { flex: 1; }
+.caption-buttons { display: flex; }
+.caption-buttons i { position: relative; inline-size: 46px; block-size: 32px; }
+.caption-buttons i:hover { background: var(--hover); }
+.caption-buttons .close:hover { background: #c42b1c; color: #fff; }
+.caption-buttons i::before, .caption-buttons i::after { content: ""; position: absolute; inset: 0; margin: auto; }
+.minimize::before { inline-size: 10px; block-size: 1px; background: currentColor; }
+.maximize::before { inline-size: 10px; block-size: 10px; border: 1px solid; border-radius: 2px; }
+.caption .close::before, .caption .close::after { inline-size: 13px; block-size: 1px; background: currentColor; rotate: 45deg; }
+.caption .close::after { rotate: -45deg; }
+
+/* macOS: traffic lights over the page's own toolbar, and the menu bar. */
+.lights { display: none; position: absolute; z-index: 30; inset-block-start: 20px; inset-inline-start: 20px; gap: 8px; }
+[data-os="mac"] .lights { display: flex; }
+#settings-window .lights { inset-block-start: 12px; inset-inline-start: 12px; }
+.lights > * { inline-size: 12px; block-size: 12px; padding: 0; border: .5px solid rgb(0 0 0 / .18); border-radius: 50%; background: #febc2e; }
+.lights > :first-child { background: #ff5f57; }
+.lights > :last-child { background: #28c840; }
+#settings-window .lights > i { background: color-mix(in srgb, var(--muted) 40%, transparent); }
+[data-os="mac"] .frame { border: .5px solid rgb(0 0 0 / .45); border-radius: 12px; box-shadow: 0 26px 64px rgb(0 0 0 / .42), inset 0 0 0 .5px rgb(255 255 255 / .12); }
+#settings-window { z-index: 2; inline-size: 580px; max-block-size: 100%; resize: none; align-self: start; margin-block-start: 34px; }
+#settings-window .view { block-size: auto; max-block-size: 620px; min-block-size: 300px; }
+#menubar { display: none; position: absolute; inset: 0 0 auto; z-index: 5; block-size: 26px; align-items: stretch; padding-inline: 14px; background: #f4f4f5; color: #1d1d1f; font: 13px/18px var(--font); }
+[data-os="mac"] #menubar { display: flex; }
+[data-theme="dark"] #menubar { background: #2a2b2e; color: #f2f2f4; }
+#menubar button { padding: 0 10px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: default; }
+#menubar .strong { font-weight: 700; }
+#menubar button:hover, #menubar button.open { background: rgb(128 128 128 / .28); }
+.apple { align-self: center; inline-size: 12px; block-size: 12px; margin-inline-end: 8px; border-radius: 4px; background: currentColor; }
+
+.dev-note { display: block; justify-self: start; margin-block-start: 4px; padding: 2px 8px; border: 1px dashed #a05bd6; border-radius: 4px; color: light-dark(#6d2aa3, #d9b0f7); font-size: 12px; line-height: 16px; }
+
+#picker { inline-size: 420px; padding: 20px; border: 2px dashed #a05bd6; border-radius: 8px; background: #fff; color: #1b1b1b; }
+#picker[open] { display: grid; gap: 8px; }
+#picker p { margin: 0; }
+#picker .picker-title { font-weight: 600; }
+#picker button { display: flex; justify-content: space-between; gap: 12px; padding: 7px 12px; border: 1px solid #c9ccd0; border-radius: 5px; background: #f5f6f7; color: inherit; font: inherit; text-align: start; }
+#picker button span { color: #62676d; }
+</style>
+</head>
+<body>
+  <!-- The switcher belongs to the mockup, not to the window. -->
+  <form id="panel" aria-label="Переключатели макета">
+    <fieldset><legend>Система</legend>
+      <label><input type="radio" name="os" value="win" data-choice="os"><span>Windows</span></label>
+      <label><input type="radio" name="os" value="mac" data-choice="os"><span>macOS</span></label>
+    </fieldset>
+    <label class="field">Состояние <select id="state" data-choice="state"></select></label>
+    <fieldset><legend>Язык</legend>
+      <label><input type="radio" name="lang" value="ru" data-choice="lang"><span>Русский</span></label>
+      <label><input type="radio" name="lang" value="en" data-choice="lang"><span>English</span></label>
+    </fieldset>
+    <fieldset><legend>Тема</legend>
+      <label><input type="radio" name="theme" value="system" data-choice="theme"><span>Система</span></label>
+      <label><input type="radio" name="theme" value="light" data-choice="theme"><span>Светлая</span></label>
+      <label><input type="radio" name="theme" value="dark" data-choice="theme"><span>Тёмная</span></label>
+    </fieldset>
+    <label class="field">Размер <select data-choice="size"><option value="min">Наименьший</option><option value="usual">Обычный</option><option value="large">Большой</option></select></label>
+    <label class="check"><input type="checkbox" data-choice="notes"> Что умеет хаб (в настройках)</label>
+    <button id="restart" type="button">Начать заново</button>
+  </form>
+
+  <div id="desk">
+    <div id="menubar"></div>
+    <div id="window" class="frame">
+      <div class="caption" aria-hidden="true">
+        <span class="caption-icon"></span><span class="caption-title">Extension Hub</span>
+        <span class="caption-buttons"><i class="minimize"></i><i class="maximize"></i><i class="close"></i></span>
+      </div>
+      <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div id="app" class="app" data-window="main"></div>
+    </div>
+    <div id="settings-window" class="frame" hidden>
+      <div class="lights"><button id="settings-close" type="button" aria-label="Закрыть окно настроек"></button><i></i><i></i></div>
+      <div id="settings-app" class="app" data-window="settings"></div>
+    </div>
+  </div>
+  <dialog id="picker"></dialog>
+
+  <script>
+'use strict';
+
+// Every text of the window in both languages: key -> [Russian, English].
+// A key with "@mac" replaces the plain one on macOS. {name} is a parameter.
+// "name.X" stands alone, as a title; "name.X.in" goes into a sentence, where the
+// Russian name needs quotes. Sentences keep {name} in the nominative, after a word
+// such as "расширения", so one text fits every component.
+// Keys under "error." are host error codes; "host." are native dialogs that
+// the host shows itself. docs/design/README.md repeats this table.
+window.HUB_TEXTS = {
+  // Components
+  'name.movielist': ['Сеанс', 'Screening'],
+  'name.movielist.in': ['«Сеанс»', 'Screening'],
+  'name.movielist.former': ['MovieList', 'MovieList'],
+  'name.binder': ['Binder', 'Binder'],
+  'name.player': ['Медиаплеер', 'Media Player'],
+  'name.player.in': ['медиаплеер', 'Media Player'],
+  'name.former': ['раньше {former}', 'formerly {former}'],
+  'name.hub': ['Extension Hub', 'Extension Hub'],
+
+  // Head of the window
+  'summary.ok': ['Всё обновлено', 'Everything is up to date'],
+  'summary.updates': ['Есть обновления: {count}', 'Updates available: {count}'],
+  'summary.working': ['Идёт обновление', 'Updating'],
+  'summary.installing': ['Идёт установка', 'Installing'],
+  'summary.problems': ['Нужно ваше внимание: {count}', 'Needs your attention: {count}'],
+  'summary.browser': ['Остался шаг в браузере', 'One step left in the browser'],
+  'summary.offline': ['Нет связи с сервером', 'No connection to the server'],
+  'summary.none': ['Выберите, что установить', 'Choose what to install'],
+  'summary.selfupdate': ['Хаб обновляет себя', 'The hub is updating itself'],
+  'checked.at': ['Проверено в {time}', 'Checked at {time}'],
+  'checked.now': ['Проверяю обновления…', 'Checking for updates…'],
+  'checked.offline': ['Установленное работает. Последняя проверка в {time}', 'What is installed keeps working. Last checked at {time}'],
+  'checked.never': ['Установить можно, когда появится интернет', 'You can install once you are online'],
+  'checked.first': ['Дальше расширения обновляются сами', 'After that, extensions update themselves'],
+  'action.check': ['Проверить обновления', 'Check for updates'],
+  'action.updateAll': ['Обновить всё', 'Update all'],
+  'action.settings': ['Параметры', 'Settings'],
+  'action.settings@mac': ['Настройки…', 'Settings…'],
+
+  // State line of a row
+  'state.ok': ['Последняя версия', 'Up to date'],
+  'state.ok.running': ['Последняя версия, работает', 'Up to date, running'],
+  'state.ok.stopped': ['Последняя версия, остановлен', 'Up to date, stopped'],
+  'state.unchecked': ['Обновления не проверены', 'Updates not checked'],
+  'state.update': ['Доступна версия {version}', 'Version {version} is available'],
+  'state.queued': ['Обновится следующим', 'Next in line'],
+  'state.downloading': ['Скачивается версия {version}…', 'Downloading version {version}…'],
+  'state.downloading.percent': ['Скачивается версия {version}: {percent} %', 'Downloading version {version}: {percent}%'],
+  'state.replacing': ['Заменяются файлы…', 'Replacing files…'],
+  'state.installing': ['Устанавливается…', 'Installing…'],
+  'state.verifying': ['Проверяется после установки…', 'Checking the installation…'],
+  'state.awaiting': ['Версия {version} ждёт перезапуска в браузере', 'Version {version} is waiting for a restart in the browser'],
+  'state.load': ['Осталось загрузить в браузер', 'Load it into the browser to finish'],
+  'state.absent': ['Не установлено', 'Not installed'],
+  'state.absent.player': ['Не установлен', 'Not installed'],
+  'state.absent.offline': ['Не установлено, сведений о версии нет', 'Not installed, no version information'],
+  'state.recovery.manual': ['Обновление прервалось, выберите версию', 'Update was interrupted, choose a version'],
+  'state.recovery.auto': ['Обновление прервалось', 'Update was interrupted'],
+  'state.failed': ['Не удалось установить {version}', 'Could not install {version}'],
+  'state.rolledback': ['Вы вернули {version}', 'You went back to {version}'],
+  'state.expired': ['Версия {version} не запускалась в браузере', 'Version {version} has not started in the browser'],
+  'state.folder': ['В папке нет расширения', 'The folder has no extension'],
+  'state.unregistered': ['Браузер не может вызвать хаб', 'The browser cannot reach the hub'],
+  'state.hubRequired': ['Версии {version} нужен хаб {hub}', 'Version {version} needs hub {hub}'],
+  'state.player.damaged': ['Установка повреждена', 'The installation is damaged'],
+  'state.player.old': ['Старая сборка без номера версии', 'Old build without a version number'],
+  'state.player.failed': ['Не обновился', 'Could not update'],
+  'state.hub.running': ['Обновляется до {version}', 'Updating to {version}'],
+  'state.hub.restart': ['Обновлён, окно ещё прежнее', 'Updated, this window is still the old one'],
+  'state.hub.failed': ['Не обновился до {version}', 'Could not update to {version}'],
+  'version.unknown': ['версия не определена', 'version unknown'],
+
+  // Main action of a row
+  'action.install': ['Установить…', 'Install…'],
+  'action.installPlayer': ['Установить', 'Install'],
+  'action.update': ['Обновить', 'Update'],
+  'action.retry': ['Повторить', 'Try again'],
+  'action.choose': ['Выбрать', 'Choose'],
+  'action.recover': ['Восстановить', 'Restore'],
+  'action.reinstall': ['Установить заново', 'Reinstall'],
+  'action.reconnect': ['Подключить', 'Connect'],
+  'action.updateHub': ['Обновить хаб', 'Update hub'],
+  'action.openExtensions': ['Открыть расширения', 'Open extensions'],
+  'action.howto': ['Как загрузить', 'Show how'],
+  'action.restart': ['Открыть новое окно', 'Open new window'],
+  'action.cancel': ['Отмена', 'Cancel'],
+  'action.undo': ['Отменить', 'Undo'],
+  'action.dismiss': ['Убрать сообщение', 'Dismiss'],
+  'more.label': ['Действия: {name}', 'Actions: {name}'],
+
+  // Details and menu of a row
+  'details.folder': ['Папка', 'Folder'],
+  'details.former': ['Прежнее имя', 'Former name'],
+  'details.notes': ['Что нового в {version}', 'What’s new in {version}'],
+  'details.previous': ['Прежняя версия', 'Previous version'],
+  'details.previous.text': ['Сохранена копия {version}', 'A copy of {version} is kept'],
+  'details.service': ['Служба', 'Service'],
+  'details.service.running': ['Работает, порт {port}', 'Running, port {port}'],
+  'details.service.stopped': ['Остановлена', 'Stopped'],
+  'folder.open': ['Открыть папку', 'Open folder'],
+  'folder.open@mac': ['Показать в Finder', 'Show in Finder'],
+  'folder.copy': ['Скопировать путь', 'Copy path'],
+  'folder.change': ['Сменить папку…', 'Change folder…'],
+  'folder.changeShort': ['Сменить…', 'Change…'],
+  'folder.connect': ['Подключить имеющуюся папку…', 'Connect an existing folder…'],
+  'menu.rollback': ['Вернуть версию {version}…', 'Go back to version {version}…'],
+  'menu.extensions': ['Открыть страницу расширений', 'Open the extensions page'],
+  'menu.howto': ['Как загрузить в браузер', 'How to load into the browser'],
+  'menu.up': ['Переместить выше', 'Move up'],
+  'menu.down': ['Переместить ниже', 'Move down'],
+  'menu.hide': ['Скрыть из окна', 'Hide from this window'],
+  'menu.unhide': ['Вернуть в список', 'Show in the list again'],
+  'menu.about': ['О программе', 'About'],
+
+  // Messages inside details
+  'note.recovery.manual': ['На диске лежат и текущая папка расширения, и копия прежней версии, и хаб не знает, какая из них рабочая. Версия, которую вы не выберете, удалится.',
+    'Both the current extension folder and a copy of the previous version are on the disk, and the hub cannot tell which one works. The one you do not choose will be deleted.'],
+  'note.recovery.restore': ['Вернуть прежнюю версию', 'Restore the previous version'],
+  'note.recovery.keep': ['Оставить текущую папку', 'Keep the current folder'],
+  'note.recovery.auto': ['Хаб вернёт прежнюю версию сам при следующей проверке или при входе в Windows. Можно не ждать и восстановить сейчас.',
+    'The hub will restore the previous version at the next check or when you sign in to Windows. You can also restore it now.'],
+  'note.recovery.auto@mac': ['Хаб вернёт прежнюю версию сам при следующей проверке. Можно не ждать и восстановить сейчас.', 'The hub will restore the previous version at the next check. You can also restore it now.'],
+  'note.recovered': ['Прошлое обновление прервалось, хаб вернул прежнюю версию.', 'The last update was interrupted and the hub restored the previous version.'],
+  'note.failed': ['Версия {version} не установилась, прежняя на месте и работает. Причина: {reason}', 'Version {version} was not installed; the previous one is in place and works. Reason: {reason}'],
+  'note.rolledback': ['Версия {version} сама больше не установится. Когда захотите её вернуть, нажмите «Обновить».', 'Version {version} will not install by itself again. Press Update when you want it back.'],
+  'note.awaiting': ['Файлы версии {version} уже в папке. Обычно расширение перезапускается само. Если этого не произошло, нажмите значок обновления у расширения на странице расширений.',
+    'The files of version {version} are already in the folder. The extension usually restarts by itself. If it does not, press the reload icon next to it on the extensions page.'],
+  'note.expired': ['Файлы версии {version} лежат в папке, но расширение так и не запустилось с ними. Нажмите значок обновления у расширения на странице расширений.',
+    'The files of version {version} are in the folder, but the extension never started with them. Press the reload icon next to it on the extensions page.'],
+  'note.folder': ['В папке нет расширения {name}. Установите его туда заново или подключите другую папку.', 'The {name} extension is not in this folder. Reinstall it here or connect another folder.'],
+  'note.unregistered': ['Запись, по которой браузер находит хаб, пропала. Пока её нет, расширение не обновляется само.', 'The record the browser uses to find the hub is missing. Until it is back, the extension does not update itself.'],
+  'note.unregistered@mac': ['Браузер не находит хаб, поэтому расширение не обновляется само. Если браузер ещё ни разу не открывали, откройте его и нажмите «Подключить». Если macOS запретила доступ, разрешите его: Системные настройки → Конфиденциальность и безопасность → Файлы и папки → Extension Hub.', 'The browser cannot find the hub, so the extension does not update itself. If the browser has never been opened, open it and press Connect. If macOS refused access, allow it in System Settings → Privacy & Security → Files & Folders → Extension Hub.'],
+  'note.hubRequired': ['Версии {version} нужен хаб не ниже {hub}. Сначала обновите хаб.', 'Version {version} needs hub {hub} or later. Update the hub first.'],
+  'note.feed': ['Не удалось проверить обновления: {reason}.', 'Could not check for updates: {reason}.'],
+  'note.unverified': ['Обновления начнутся, когда расширение первый раз запустится в браузере из этой папки.', 'Updates start once the extension has run in the browser from this folder.'],
+  'note.foreign': ['Старые настройки в папке хаба принадлежали другому расширению. Хаб их отложил и не использует.', 'Old settings in the hub folder belonged to another extension. The hub put them aside and does not use them.'],
+  'note.player.absent': ['Отдельная программа для расширения {name}. Откроется её установщик, MediaPlayer Suite, и Windows спросит разрешение.', 'A separate program for {name}. Its installer, MediaPlayer Suite, will open and Windows will ask for permission.'],
+  'note.player.damaged': ['Файлы плеера повреждены. Установка поверх исправит их, Windows спросит разрешение.', 'The player’s files are damaged. Installing over them fixes this; Windows will ask for permission.'],
+  'note.player.old': ['Эта сборка не обновляется сама. Установите текущую версию один раз, дальше плеер будет обновляться без вопросов.', 'This build cannot update itself. Install the current version once and the player will then update silently.'],
+  'note.player.failed': ['Версия {version} не установилась. Причина: {reason}', 'Version {version} was not installed. Reason: {reason}'],
+  'note.hub.running': ['Окно закроется и откроется снова.', 'This window will close and open again.'],
+  'note.hub.restart': ['Хаб {version} уже установлен. Это окно осталось от прежней версии, откройте новое.', 'Hub {version} is already installed. This window belongs to the previous version; open a new one.'],
+  'note.hub.failed': ['Прежняя версия хаба работает. Причина: {reason}', 'The previous version of the hub works. Reason: {reason}'],
+  'note.busyInstall': ['Сейчас идёт обновление, поэтому хаб не смог заменить свои файлы. Закройте окно и откройте его, когда обновление закончится.',
+    'An update is running, so the hub could not replace its own files. Close this window and open it again when the update is done.'],
+  'note.welcome.win': ['Хаб установлен и есть в меню «Пуск». Скачанный файл больше не нужен.', 'The hub is installed and is in the Start menu. You no longer need the downloaded file.'],
+  'note.welcome.mac': ['Хаб ещё не установлен. Он скопирует себя в вашу папку «Программы» и откроется оттуда. Без этого браузер не сможет его вызывать.', 'The hub is not installed yet. It will copy itself to your Applications folder and reopen from there. Without this the browser cannot reach it.'],
+  'note.welcome.install': ['Установить хаб', 'Install the hub'],
+
+  // Steps for loading into the browser
+  'steps.title': ['Как загрузить {name} в {browser}', 'How to load {name} into {browser}'],
+  'steps.copy': ['Скопируйте путь к папке.', 'Copy the path to the folder.'],
+  'steps.open': ['Откройте страницу расширений.', 'Open the extensions page.'],
+  'steps.dev': ['Включите «Режим разработчика».', 'Turn on Developer mode.'],
+  'steps.load': ['Нажмите «Загрузить распакованное расширение», вставьте путь в строку «Папка» (Ctrl+V) и нажмите «Выбор папки».',
+    'Press Load unpacked, paste the path into the Folder box (Ctrl+V) and press Select Folder.'],
+  'steps.load@mac': ['Нажмите «Загрузить распакованное расширение», затем ⇧⌘G, вставьте путь (⌘V), нажмите Return и «Выбрать».',
+    'Press Load unpacked, then ⇧⌘G, paste the path (⌘V), press Return and then Select.'],
+  'steps.manifest': ['Браузер пишет, что нет файла манифеста? Значит, выбрана другая папка. Повторите шаги 1 и 4.', 'Does the browser say the manifest file is missing? Then another folder was selected. Repeat steps 1 and 4.'],
+  'steps.copyButton': ['Скопировать', 'Copy'],
+  'steps.openButton': ['Открыть', 'Open'],
+
+  // Hidden components
+  'hidden.title': ['Скрыто: {names}', 'Hidden: {names}'],
+  'hidden.updates': ['Скрыто: {names}. Есть обновление', 'Hidden: {names}. Update available'],
+  'hidden.working': ['Скрыто: {names}. Обновляется', 'Hidden: {names}. Updating'],
+  'hidden.problem': ['Скрытый {name}: {state}', '{name} (hidden): {state}'],
+  'hidden.all': ['Все компоненты скрыты. Они продолжают обновляться.', 'All components are hidden. They keep updating.'],
+  'hidden.toast': ['{name} больше не в списке. Обновления продолжаются.', '{name} is off the list. Updates continue.'],
+
+  // Dialogs
+  'install.title': ['Установить {name}', 'Install {name}'],
+  'install.text': ['Хаб скачает версию {version}, проверит подпись и положит расширение сюда:', 'The hub will download version {version}, check its signature and put the extension here:'],
+  'install.text.noVersion': ['Хаб скачает последнюю версию, проверит подпись и положит расширение сюда:', 'The hub will download the latest version, check its signature and put the extension here:'],
+  'install.former': ['Папка {former} названа по прежнему имени расширения.', 'The folder {former} keeps the extension’s former name.'],
+  'install.change': ['Другая папка…', 'Other folder…'],
+  'install.reset': ['Вернуть обычную папку', 'Use the default folder'],
+  'install.next': ['После этого расширение нужно один раз загрузить в браузер. Хаб покажет, как.', 'Then the extension has to be loaded into the browser once. The hub will show you how.'],
+  'install.connect': ['Уже загружено в браузер? Подключить его папку…', 'Already loaded in the browser? Connect its folder…'],
+  'install.button': ['Установить', 'Install'],
+  'rollback.title': ['Вернуть {name} {version}?', 'Go back to {name} {version}?'],
+  'rollback.text': ['Версия {current} удалится из папки и сама больше не установится. Поставить её снова можно кнопкой «Обновить».', 'Version {current} will be removed from the folder and will not install by itself again. You can install it later with Update.'],
+  'rollback.button': ['Вернуть', 'Go back'],
+  'remove.title': ['Удалить Extension Hub?', 'Remove Extension Hub?'],
+  'remove.text': ['Расширения останутся в своих папках и продолжат работать в браузере, но обновляться больше не будут. Хаб удалит себя, свою запись для браузера и ярлык.',
+    'Extensions stay in their folders and keep working in the browser, but they will no longer update. The hub removes itself, its browser records and its shortcut.'],
+  'remove.text@mac': ['Расширения останутся в своих папках и продолжат работать в браузере, но обновляться больше не будут. Хаб удалит свою запись для браузера и переместит себя в Корзину.',
+    'Extensions stay in their folders and keep working in the browser, but they will no longer update. The hub removes its browser records and moves itself to the Trash.'],
+  'remove.player': ['Медиаплеер удаляется отдельно, в «Параметры → Приложения».', 'The media player is removed separately, in Settings → Apps.'],
+  'remove.button': ['Удалить', 'Remove'],
+  'remove.done': ['Extension Hub удалён.', 'Extension Hub has been removed.'],
+
+  // Settings
+  'settings.title': ['Параметры', 'Settings'],
+  'settings.back': ['Назад', 'Back'],
+  'settings.general': ['Общие', 'General'],
+  'settings.components': ['Компоненты', 'Components'],
+  'settings.folders': ['Папки', 'Folders'],
+  'settings.updates': ['Обновления', 'Updates'],
+  'settings.about': ['О программе', 'About'],
+  'set.language': ['Язык', 'Language'],
+  'set.language.system': ['Как в системе', 'System'],
+  'set.language.ru': ['Русский', 'Русский'],
+  'set.language.en': ['English', 'English'],
+  'set.theme': ['Тема', 'Theme'],
+  'set.theme@mac': ['Оформление', 'Appearance'],
+  'set.theme.system': ['Как в системе', 'System'],
+  'set.theme.light': ['Светлая', 'Light'],
+  'set.theme.dark': ['Тёмная', 'Dark'],
+  'set.browser': ['Браузер с расширениями', 'Browser with the extensions'],
+  'set.browser.text': ['В нём открывается страница расширений, под него написаны подсказки', 'The extensions page opens in it and the instructions match it'],
+  'set.components.text': ['Скрытый компонент обновляется как прежде. Если с ним что-то случится, под списком появится сообщение.', 'A hidden component keeps updating. If something goes wrong with it, a message appears below the list.'],
+  'set.components.show': ['Показывать {name}', 'Show {name}'],
+  'set.components.hub': ['Строка самого хаба видна всегда: от него зависят остальные.', 'The hub’s own row is always shown: the rest depends on it.'],
+  'set.components.reset': ['Вернуть обычный вид', 'Restore defaults'],
+  'set.drag': ['Перетащите, чтобы изменить порядок', 'Drag to reorder'],
+  'set.folders.text': ['Браузер загружает расширения из этих папок. Если сменить папку здесь, загрузите расширение из неё и в браузере.', 'The browser loads extensions from these folders. If you change a folder here, load the extension from it in the browser too.'],
+  'set.auto': ['Обновлять автоматически', 'Update automatically'],
+  'set.auto.text': ['Расширения проверяют обновления раз в 6 часов, пока открыт браузер, и не перезапускаются, когда вы ими заняты.', 'Extensions check for updates every 6 hours while the browser is open and do not restart while you are using them.'],
+  'set.auto.off': ['Новые версии ставятся только кнопкой «Обновить»', 'New versions install only when you press Update'],
+  'set.auto.on': ['Новые версии ставятся сами', 'New versions install by themselves'],
+  'set.auto.hub': ['Обновляется вместе с расширениями: новой версии расширения может понадобиться новый хаб. Если автообновление выключено у всех, обновляйте хаб кнопкой.',
+    'Updates along with the extensions: a new extension may need a new hub. If automatic updates are off everywhere, update the hub with the button.'],
+  'set.check': ['Проверить сейчас', 'Check now'],
+  'about.version': ['Версия {version}', 'Version {version}'],
+  'about.report': ['Отчёт о состоянии', 'Status report'],
+  'about.report.text': ['Версии, состояния и последние записи журнала, без паролей и ключей', 'Versions, states and the latest log entries, without passwords or keys'],
+  'about.report.button': ['Скопировать отчёт', 'Copy report'],
+  'about.logs': ['Журналы работы', 'Logs'],
+  'about.logs.text': ['Хранятся 7 дней', 'Kept for 7 days'],
+  'about.logs.button': ['Открыть папку', 'Open folder'],
+  'about.logs.button@mac': ['Показать в Finder', 'Show in Finder'],
+  'about.releases': ['Выпуски хаба', 'Hub releases'],
+  'about.releases.text': ['Список версий на GitHub', 'List of versions on GitHub'],
+  'about.releases.button': ['Открыть', 'Open'],
+  'about.remove': ['Удаление', 'Remove'],
+  'about.remove.text': ['Расширения останутся на месте, но перестанут обновляться', 'Extensions stay in place but stop updating'],
+  'about.remove.button': ['Удалить хаб…', 'Remove hub…'],
+  'switch.on': ['Вкл.', 'On'],
+  'switch.off': ['Выкл.', 'Off'],
+
+  // macOS menu bar
+  'mac.about': ['Об Extension Hub', 'About Extension Hub'],
+  'mac.hideApp': ['Скрыть Extension Hub', 'Hide Extension Hub'],
+  'mac.quit': ['Завершить Extension Hub', 'Quit Extension Hub'],
+  'mac.file': ['Файл', 'File'],
+  'mac.closeWindow': ['Закрыть окно', 'Close Window'],
+  'mac.edit': ['Правка', 'Edit'],
+  'mac.copy': ['Скопировать', 'Copy'],
+  'mac.selectAll': ['Выбрать все', 'Select All'],
+  'mac.view': ['Вид', 'View'],
+  'mac.window': ['Окно', 'Window'],
+  'mac.minimize': ['Убрать в Dock', 'Minimize'],
+  'mac.help': ['Справка', 'Help'],
+
+  // Short confirmations
+  'done.copied': ['Путь скопирован.', 'Path copied.'],
+  'done.report': ['Отчёт скопирован.', 'Report copied.'],
+  'done.connected': ['Папка подключена.', 'Folder connected.'],
+  'done.rolledback': ['Версия {version} возвращена.', 'Version {version} is back.'],
+  'done.recovered': ['Папка восстановлена.', 'The folder is restored.'],
+  'done.kept': ['Текущая папка оставлена.', 'The current folder is kept.'],
+
+  // Reasons and host error codes
+  'error.unknown': ['не получилось ({code}).', 'it did not work ({code}).'],
+  'error.HTTP': ['сервер ответил ошибкой {code}', 'the server answered with error {code}'],
+  'error.NETWORK_UNAVAILABLE': ['нет связи с сервером', 'no connection to the server'],
+  'error.NETWORK_SLOW': ['сервер отвечает слишком долго', 'the server takes too long to answer'],
+  'error.FEED_INVALID': ['сервер прислал непонятные сведения о выпуске', 'the server sent unreadable release information'],
+  'error.HUB_BUSY': ['Хаб ещё выполняет прошлое действие. Подождите немного.', 'The hub is still busy with the previous action. Wait a moment.'],
+  'error.UPDATE_IN_PROGRESS': ['Сейчас идёт другое обновление. Повторите, когда оно закончится.', 'Another update is running. Try again when it is done.'],
+  'error.HUB_UPDATING': ['Хаб обновляет себя. Повторите через минуту.', 'The hub is updating itself. Try again in a minute.'],
+  'error.PRODUCT_BUSY': ['Сейчас обновляется расширение или плеер. Повторите, когда обновление закончится.', 'An extension or the player is updating. Try again when it is done.'],
+  'error.FEED_UNAVAILABLE': ['Не удалось получить сведения о выпуске. Проверьте интернет и повторите.', 'Could not get release information. Check your connection and try again.'],
+  'error.HUB_FEED_UNAVAILABLE': ['Не удалось получить сведения о новой версии хаба.', 'Could not get information about the new hub version.'],
+  'error.HUB_TOO_OLD': ['Этой версии расширения нужен более новый хаб. Сначала обновите хаб.', 'This extension version needs a newer hub. Update the hub first.'],
+  'error.HUB_UP_TO_DATE': ['У вас уже последняя версия хаба.', 'You already have the latest hub.'],
+  'error.HUB_RELEASE_NOT_LISTED': ['Этого файла нет в списке выпусков хаба, он не установлен.', 'This file is not in the list of hub releases and was not installed.'],
+  'error.HUB_UPDATE_FAILED': ['новый файл хаба не прошёл проверку или не записался.', 'the new hub file failed the check or could not be written.'],
+  'error.HUB_UPDATE_INTERRUPTED': ['обновление хаба прервалось.', 'the hub update was interrupted.'],
+  'error.HUB_UPDATE_START_FAILED': ['Не удалось запустить обновление хаба.', 'Could not start the hub update.'],
+  'error.HUB_REPLACE_DENIED': ['macOS не дала хабу заменить себя. Разрешите это: Системные настройки → Конфиденциальность и безопасность → Управление приложениями → Extension Hub.', 'macOS did not let the hub replace itself. Allow it in System Settings → Privacy & Security → App Management → Extension Hub.'],
+  'error.HUB_NOT_UPDATED': ['Установленный хаб не новее этого окна.', 'The installed hub is not newer than this window.'],
+  'error.EXECUTION_FAILED': ['архив не скачался или не прошёл проверку.', 'the archive did not download or failed the check.'],
+  'error.EXECUTOR_START_FAILED': ['Не удалось запустить обновление.', 'Could not start the update.'],
+  'error.ROLLBACK_FAILED': ['Не удалось вернуть прежнюю версию: файлы заняты. Закройте браузер и повторите.', 'Could not go back: the files are in use. Close the browser and try again.'],
+  'error.ROLLBACK_UNAVAILABLE': ['Копии прежней версии нет или она повреждена.', 'The copy of the previous version is missing or damaged.'],
+  'error.RECOVERY_REQUIRED': ['Сначала нужно завершить восстановление папки.', 'The folder has to be restored first.'],
+  'error.RECOVERY_NOT_NEEDED': ['Восстановление уже не нужно.', 'There is nothing to restore any more.'],
+  'error.CLEANUP_PENDING': ['Хаб ещё убирает временные файлы прошлого обновления. Повторите через минуту.', 'The hub is still cleaning up after the last update. Try again in a minute.'],
+  'error.UPDATE_NOT_NEWER': ['Установленная версия не старше последнего выпуска.', 'The installed version is not older than the latest release.'],
+  'error.NOT_CONNECTED': ['Расширение не подключено.', 'The extension is not connected.'],
+  'error.CONNECT_FAILED': ['Не удалось подключить папку.', 'Could not connect the folder.'],
+  'error.EXTENSION_FOLDER_INVALID': ['В подключённой папке нет расширения. Подключите папку заново.', 'The connected folder has no extension. Connect the folder again.'],
+  'error.CATALOG_NOT_PUBLISHED': ['Сведения о плеере ещё не опубликованы.', 'Player information is not published yet.'],
+  'error.BROWSER_NOT_FOUND': ['Браузер не найден. Откройте страницу расширений вручную.', 'The browser was not found. Open the extensions page yourself.'],
+  'error.FOLDER_UNAVAILABLE': ['Папки нет на диске.', 'The folder is not on the disk.'],
+  'error.CLIPBOARD_BUSY': ['Буфер обмена занят. Повторите.', 'The clipboard is busy. Try again.'],
+  'error.COMPONENT_NOT_NEWER': ['Установленный плеер не старше последнего выпуска.', 'The installed player is not older than the latest release.'],
+  'error.SUITE_NOT_INSTALLED': ['Плеер не установлен.', 'The player is not installed.'],
+  'error.ELEVATION_DECLINED': ['Windows не получила разрешение на установку.', 'Windows was not given permission to install.'],
+  'error.SUITE_INSTALL_CANCELLED': ['установка плеера отменена.', 'the player installation was cancelled.'],
+  'error.SUITE_INSTALL_TIMEOUT': ['установщик плеера не закончил вовремя.', 'the player installer did not finish in time.'],
+  'error.SUITE_BROKER_TIMEOUT': ['служба плеера не отвечает.', 'the player service does not respond.'],
+  'error.UPDATE_REPLACEMENT_FAILED': ['файлы расширения были заняты.', 'the extension files were in use.'],
+  'error.COMPONENT_EXECUTION_FAILED': ['файл не скачался или не прошёл проверку.', 'the file did not download or failed the check.'],
+  'error.SUITE_INSTALLER_START_FAILED': ['не удалось запустить установщик плеера.', 'the player installer could not be started.'],
+  'error.SUITE_BROKER_REJECTED': ['служба плеера отклонила обновление.', 'the player service rejected the update.'],
+  'error.SUITE_ACTIVATION_NOT_CONFIRMED': ['плеер не запустился после установки.', 'the player did not start after installation.'],
+  'error.SUITE_RECOVERY_REQUIRED': ['установка плеера прервалась.', 'the player installation was interrupted.'],
+  'error.SUITE_INSTALL_FAILED': ['установщик плеера завершился с ошибкой.', 'the player installer ended with an error.'],
+  'error.SUITE_INSTALLATION_INVALID': ['установка плеера повреждена, его нужно установить заново.', 'the player installation is damaged and has to be reinstalled.'],
+  'error.SUITE_MIGRATION_REQUIRED': ['плеер слишком старый, его нужно установить заново.', 'the player is too old and has to be reinstalled.'],
+  'error.SUITE_API_UNSUPPORTED': ['этой версии плеера нужен более новый хаб.', 'this player version needs a newer hub.'],
+  'error.UPDATER_UPGRADE_REQUIRED': ['сначала обновите хаб.', 'update the hub first.'],
+  'error.COMPONENT_RECOVERY_REQUIRED': ['обновление прервалось.', 'the update was interrupted.'],
+  'error.COMPONENT_WORKER_MISSING': ['обновление прервалось: пропал его временный файл.', 'the update was interrupted: its temporary file is missing.'],
+  'error.COMPONENT_REQUEST_REJECTED': ['не удалось начать обновление.', 'the update could not be started.'],
+  'error.UPDATER_PROBE_FAILED': ['новый хаб не запустился, остался прежний.', 'the new hub did not start, the previous one stays.'],
+  'error.UPDATER_RECOVERY_REQUIRED': ['новый хаб не запустился, и прежний не удалось вернуть. Скачайте хаб заново.', 'the new hub did not start and the previous one could not be restored. Download the hub again.'],
+  'error.SUITE_VERSION_MISMATCH': ['после установки плеер остался прежней версии.', 'the player is still the old version after installation.'],
+
+  // Folder rules (host codes; {path} and {name} come from the host)
+  'error.FOLDER_PATH_INVALID': ['Папка недоступна, или путь к ней записан неверно.', 'The folder is unavailable or its path is not valid.'],
+  'error.FOLDER_MISSING': ['Папка не найдена.', 'The folder was not found.'],
+  'error.FOLDER_NETWORK': ['Папка на сетевом диске не подходит: хаб не может надёжно заменить её при обновлении.', 'A network folder will not work: the hub cannot replace it reliably during an update.'],
+  'error.FOLDER_SUBST': ['Диск создан командой subst. Укажите настоящий путь к папке.', 'This drive was made with subst. Choose the real path to the folder.'],
+  'error.FOLDER_REPARSE': ['В пути к папке есть ссылка ({path}). Укажите настоящую папку.', 'There is a link in the path ({path}). Choose the real folder.'],
+  'error.FOLDER_PROTECTED': ['Сюда установить нельзя: {path} нужна системе или другим программам, а хаб при обновлении заменяет папку целиком.', 'This place will not work: {path} is used by the system or other apps, and the hub replaces the whole folder during an update.'],
+  'error.FOLDER_ONEDRIVE': ['Папка лежит в OneDrive. Синхронизация держит файлы, и обновление сломается. Выберите обычную папку.', 'The folder is in OneDrive. Syncing locks files and would break updates. Choose an ordinary folder.'],
+  'error.FOLDER_ONEDRIVE@mac': ['Папка лежит в iCloud Drive или другом облаке. Синхронизация держит файлы, и обновление сломается. Выберите обычную папку.', 'The folder is in iCloud Drive or another cloud. Syncing locks files and would break updates. Choose an ordinary folder.'],
+  'error.FOLDER_CONSENT': ['Рабочий стол, «Документы» и «Загрузки» не подходят: macOS спрашивала бы доступ к ним после каждого обновления хаба. Выберите папку рядом с ними, в личной папке.', 'Desktop, Documents and Downloads will not work: macOS would ask for access to them after every hub update. Choose a folder next to them, in your home folder.'],
+  'error.FOLDER_OTHER_PRODUCT': ['Эта папка пересекается с папкой расширения {name}. У каждого расширения должна быть своя папка.', 'This folder overlaps the folder of the {name} extension. Each extension needs a folder of its own.'],
+  'error.FOLDER_GIT': ['Папка лежит в репозитории Git ({path}). Хаб не трогает рабочие копии. Подключите папку с выпуском.', 'The folder is in a Git repository ({path}). The hub does not touch working copies. Connect a folder with a release.'],
+  'error.FOLDER_DEV_BUILD': ['Это сборка для разработки. Хаб обновляет только выпуски.', 'This is a development build. The hub updates releases only.'],
+  'error.FOLDER_NOT_EMPTY': ['Папка не пуста, и расширения {name} в ней нет. Выберите пустую папку.', 'The folder is not empty and the {name} extension is not in it. Choose an empty folder.'],
+  'error.FOLDER_NO_MANIFEST': ['В этой папке нет расширения {name}. Подключить можно только папку, где оно уже лежит.', 'The {name} extension is not in this folder. Only a folder that already holds it can be connected.'],
+  'error.FOLDER_WRONG_EXTENSION': ['В этой папке другое расширение, не {name}.', 'This folder holds another extension, not {name}.'],
+  'error.FOLDER_NO_KEY': ['Это не выпуск расширения {name}: в manifest.json нет его ключа.', 'This is not a release of the {name} extension: its key is missing from manifest.json.'],
+  'error.FOLDER_TOO_LARGE': ['В папке слишком много файлов. Проверьте, что выбрана папка расширения, а не папка выше.', 'The folder has too many files. Check that you chose the extension folder and not the one above it.'],
+  'error.FOLDER_NESTED_EXTENSION': ['Внутри папки лежит ещё одно расширение ({path}). При обновлении оно пропало бы. Вынесите его в отдельную папку.', 'There is another extension inside ({path}). An update would delete it. Move it to a separate folder.'],
+
+  // Native dialogs of the host
+  'host.pick.install': ['Куда положить расширение {name}', 'Where to put the {name} extension'],
+  'host.pick.connect': ['Папка, из которой браузер загружает {name}', 'The folder your browser uses for {name}'],
+  'host.running': ['Extension Hub уже открыт.', 'Extension Hub is already open.'],
+  'host.webview': ['Для окна нужен Microsoft Edge WebView2 Runtime. Без него здесь можно только подключить папку расширения.', 'The window needs Microsoft Edge WebView2 Runtime. Without it you can only connect an extension folder here.'],
+  'host.windowFailed': ['Не удалось открыть окно Extension Hub: {reason}', 'Could not open the Extension Hub window: {reason}'],
+};
+</script>
+  <script>
+'use strict';
+
+// One set of line icons on a 16 px grid. The stroke width comes from CSS
+// (--icon-stroke): thin on Windows, heavier on macOS, as in each system.
+// Component marks are 32 px tiles drawn with solid shapes.
+window.HUB_ICONS = {
+  check: '<path d="M3 8.5 6.5 12 13 4.5"/>',
+  update: '<path d="M8 2.5v8M4.5 7.5 8 11l3.5-3.5M3 13.5h10"/>',
+  refresh: '<path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5v3h-3"/>',
+  settings: '<path d="M6.69 3.28L6.92 1.69L9.08 1.69L9.31 3.28L10.42 3.74L11.69 2.77L13.23 4.31L12.26 5.58L12.72 6.69L14.31 6.92L14.31 9.08L12.72 9.31L12.26 10.42L13.23 11.69L11.69 13.23L10.42 12.26L9.31 12.72L9.08 14.31L6.92 14.31L6.69 12.72L5.58 12.26L4.31 13.23L2.77 11.69L3.74 10.42L3.28 9.31L1.69 9.08L1.69 6.92L3.28 6.69L3.74 5.58L2.77 4.31L4.31 2.77L5.58 3.74Z"/><circle cx="8" cy="8" r="2.1"/>',
+  more: '<path class="solid" d="M2.6 8a1.1 1.1 0 1 0 2.2 0 1.1 1.1 0 0 0-2.2 0M6.9 8a1.1 1.1 0 1 0 2.2 0 1.1 1.1 0 0 0-2.2 0M11.2 8a1.1 1.1 0 1 0 2.2 0 1.1 1.1 0 0 0-2.2 0"/>',
+  chevron: '<path d="m4 6 4 4 4-4"/>',
+  chevronRight: '<path d="m6 3.8 4.2 4.2L6 12.2"/>',
+  updown: '<path d="m5 6.2 3-3 3 3M5 9.8l3 3 3-3"/>',
+  back: '<path d="M13 8H3M7.2 3.8 3 8l4.2 4.2"/>',
+  close: '<path d="m3.5 3.5 9 9M12.5 3.5l-9 9"/>',
+  error: '<path d="M5.2 2h5.6L14 5.2v5.6L10.8 14H5.2L2 10.8V5.2z"/><path d="M8 5v3.6M8 11v.1"/>',
+  warning: '<path d="M8 2.2 14.3 13.3H1.7z"/><path d="M8 6.4v3.2M8 11.5v.1"/>',
+  info: '<rect x="2" y="2" width="12" height="12" rx="3"/><path d="M8 7.3v3.7M8 5v.1"/>',
+  browser: '<rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.8"/><path d="M1.8 6h12.4M4 4.4h.1M5.8 4.4h.1"/>',
+  offline: '<path d="M2 6.2a9 9 0 0 1 3.4-2M14 6.2a9 9 0 0 0-5.6-2.6M4.3 8.9a5.6 5.6 0 0 1 2.3-1.3M11.7 8.9l-.6-.5M8 12.2v.1M2.5 2.5l11 11"/>',
+  folder: '<path d="M1.8 12.2V3.8h4.4l1.6 1.9h6.4v6.5z"/>',
+  copy: '<rect x="5.3" y="5.3" width="8.2" height="8.2" rx="1.5"/><path d="M10.7 5.3V2.5H2.5v8.2h2.8"/>',
+  eye: '<path d="M1.5 8S4 3.8 8 3.8 14.5 8 14.5 8 12 12.2 8 12.2 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="1.8"/>',
+  eyeOff: '<path d="M6 4.1A6 6 0 0 1 8 3.8c4 0 6.5 4.2 6.5 4.2a12 12 0 0 1-1.9 2.3M4.2 5A12 12 0 0 0 1.5 8S4 12.2 8 12.2c1.2 0 2.2-.4 3.1-.9M2.5 2.5l11 11"/>',
+  up: '<path d="M8 13V3M4 7l4-4 4 4"/>',
+  down: '<path d="M8 3v10M4 9l4 4 4-4"/>',
+  rollback: '<path d="M3 5.5h6.5a3.7 3.7 0 1 1 0 7.4H5M5.8 2.5 2.8 5.5l3 3"/>',
+  grip: '<path class="solid" d="M5 3h1.8v1.8H5zM9.2 3H11v1.8H9.2zM5 7.1h1.8v1.8H5zM9.2 7.1H11v1.8H9.2zM5 11.2h1.8V13H5zM9.2 11.2H11V13H9.2z"/>',
+  list: '<rect x="1.8" y="2.8" width="12.4" height="4" rx="1"/><rect x="1.8" y="9.2" width="12.4" height="4" rx="1"/>',
+  help: '<rect x="2" y="2" width="12" height="12" rx="3"/><path d="M6.3 6.3a1.8 1.8 0 1 1 2.5 1.7c-.5.2-.8.5-.8 1.1M8 11.1v.1"/>',
+};
+
+// Marks of the components. Solid, 32 px grid, coloured by currentColor.
+window.HUB_MARKS = {
+  // A clapperboard, as on the icon of the extension (product id movielist).
+  movielist: '<path d="M7 15.5h18a1.5 1.5 0 0 1 1.5 1.5v7a2 2 0 0 1-2 2h-17a2 2 0 0 1-2-2v-7A1.5 1.5 0 0 1 7 15.5Z"/><path d="M5.6 9.9 23.8 5a1.5 1.5 0 0 1 1.8 1l.7 2.6L6.6 14l-.9-2.3a1.5 1.5 0 0 1-.1-1.8Z"/><path class="cut" d="m10.3 8.9 2.3-.6.2 3.2-2.3.6zM15.7 7.4l2.3-.6.2 3.2-2.3.6zM21.1 6l2.3-.6.2 3.2-2.3.6z"/><path class="cut" d="m13.8 18 5 2.8-5 2.8z"/>',
+  // Two cards, as on the icon of Binder.
+  binder: '<path class="line" d="M15 7.2 23.3 6a1.8 1.8 0 0 1 2 1.5l1.7 12a1.8 1.8 0 0 1-1.5 2l-2.3.3"/><rect class="line" x="6.3" y="9" width="12.5" height="17" rx="2.2"/>',
+  // A screen with a play sign.
+  player: '<path d="M7 6.5h18a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 20V9A2.5 2.5 0 0 1 7 6.5Z"/><path d="M11 24.5h10v2H11z"/><path class="cut" d="m13.5 10.5 7 4-7 4z"/>',
+  // The hub's own mark: two stacked plates.
+  hub: '<rect class="accent" x="6" y="8" width="20" height="7" rx="1.5"/><rect x="6" y="17.5" width="20" height="7" rx="1.5"/>',
+};
+</script>
+  <script>
+'use strict';
+
+// The page of the hub window, one for both systems. It knows nothing about
+// files or addresses: it asks the host for the state and sends it the user's
+// choices. The platform changes the stylesheet, a few texts (key@mac), the
+// order of dialog buttons and where settings open; everything else is shared.
+//
+//   HubApp.create({ os, host, main, settings })
+//     host.call(action, args) -> Promise<result>      as in HubWindow.RunAction
+//     main      the element of the main window
+//     settings  the element of the settings window (macOS); on Windows the
+//               settings are a page inside the main window
+(() => {
+  const TEXTS = window.HUB_TEXTS, ICONS = window.HUB_ICONS, MARKS = window.HUB_MARKS;
+  const RUNNING = ['queued', 'downloading', 'replacing', 'installing', 'verifying'];
+  const TABS = ['general', 'components', 'folders', 'updates', 'about'];
+  const TAB_ICONS = { general: 'settings', components: 'list', folders: 'folder', updates: 'refresh', about: 'info' };
+  const DEFAULTS = { language: 'system', theme: 'system', browser: 'chrome', order: ['movielist', 'player', 'binder'], hidden: [], autoUpdate: {} };
+
+  // How a finished operation is read. The files are in the folder but the browser
+  // never ran them; the operation left nothing to do; anything else failed.
+  const NOT_STARTED = ['CONFIRMATION_EXPIRED', 'CONFIRMATION_ABANDONED', 'RELOAD_VERSION_MISMATCH'];
+  const CLOSED = ['RECOVERY_DISMISSED', 'SETUP_PATH_CHANGED', 'RECOVERED_AFTER_INTERRUPTION', 'SUITE_MANUAL_REPAIR_CONFIRMED'];
+
+  const isRunning = operation => Boolean(operation && RUNNING.includes(operation.status));
+
+  function compareVersions(first, second) {
+    const a = String(first).split('.').map(Number), b = String(second).split('.').map(Number);
+    for (let i = 0; i < 4; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) - (b[i] || 0);
+    return 0;
+  }
+
+  function el(tag, attributes, ...children) {
+    const node = document.createElement(tag);
+    for (const [name, value] of Object.entries(attributes || {})) {
+      if (value === null || value === undefined || value === false) continue;
+      if (name === 'class') node.className = value;
+      else if (name.startsWith('on')) node.addEventListener(name.slice(2), value);
+      else node.setAttribute(name, value === true ? '' : value);
+    }
+    for (const child of children.flat(3)) {
+      if (child === null || child === undefined || child === false || child === '') continue;
+      node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+    }
+    return node;
+  }
+
+  function svg(markup, className, size) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    node.setAttribute('viewBox', `0 0 ${size} ${size}`);
+    node.setAttribute('class', className);
+    node.setAttribute('aria-hidden', 'true');
+    node.innerHTML = markup;
+    return node;
+  }
+  const icon = (name, extra) => svg(ICONS[name], 'icon' + (extra ? ' ' + extra : ''), 16);
+  const mark = id => el('span', { class: 'mark', 'data-mark': id }, svg(MARKS[id], 'mark-art', 32));
+
+  function create(options) {
+    const { os, host, main } = options;
+    const mac = os === 'mac';
+    const ui = {
+      status: null, settings: { ...DEFAULTS }, checking: false, checkedAt: null, environment: {},
+      expanded: new Set(), autoExpanded: new Set(), hiddenOpen: false, queue: [],
+      view: 'main', tab: 'general', dialog: null, menu: null, toast: null, fresh: null,
+    };
+
+    // ---- texts ----
+
+    const language = () => {
+      if (ui.settings.language !== 'system') return ui.settings.language;
+      return (options.systemLanguage || navigator.language || 'ru').toLowerCase().startsWith('ru') ? 'ru' : 'en';
+    };
+    const has = key => Object.prototype.hasOwnProperty.call(TEXTS, key);
+    function t(key, values) {
+      const entry = (mac && TEXTS[key + '@mac']) || TEXTS[key];
+      if (!entry) return key;
+      return entry[language() === 'ru' ? 0 : 1].replace(/\{(\w+)\}/g, (_, name) => (values && values[name] !== undefined && values[name] !== null ? values[name] : ''));
+    }
+    // A component's name as a title, inside a sentence, and with the name people knew before.
+    const nameOf = id => t('name.' + id);
+    const nameIn = id => t(has(`name.${id}.in`) ? `name.${id}.in` : 'name.' + id);
+    const formerOf = id => (has(`name.${id}.former`) ? t(`name.${id}.former`) : null);
+    const nameFull = id => nameIn(id) + (formerOf(id) ? ` (${t('name.former', { former: formerOf(id) })})` : '');
+    const browserName = () => (ui.settings.browser === 'edge' ? 'Microsoft Edge' : 'Google Chrome');
+    const time = date => new Intl.DateTimeFormat(language(), { hour: 'numeric', minute: '2-digit' }).format(date);
+    function reason(code, values) {
+      // The host names a component by its id; the page knows what it is called.
+      if (values && values.productId) values = { ...values, name: nameIn(values.productId) };
+      if (/^HTTP_\d+$/.test(code || '')) return t('error.HTTP', { code: code.slice(5) });
+      return has('error.' + code) ? t('error.' + code, values) : t('error.unknown', { code: code || '?' });
+    }
+    // A refusal on its own is a sentence, whatever case its text starts with.
+    const sentence = text => (text.charAt(0).toUpperCase() + text.slice(1)).replace(/([^.!?])$/, '$1.');
+
+    // ---- the state of a component: what a row, its details and the head show ----
+
+    // tone: ok, quiet, info, busy, warn, bad. problem counts in the head.
+    function describe(id) {
+      const model = { id, name: nameOf(id), version: null, tone: 'ok', icon: 'check', line: '', action: null, notes: [], busy: false, progress: null, problem: false, update: false, installed: true };
+      return id === 'hub' ? describeHub(model) : id === 'player' ? describePlayer(model) : describeProduct(model);
+    }
+
+    const act = (label, run, extra) => ({ label, run, ...extra });
+    const note = (tone, text, actions) => ({ tone, text, actions: actions || [] });
+
+    function describeProduct(model) {
+      const id = model.id;
+      const product = model.product = ui.status.products.find(item => item.id === id);
+      const operation = product.operation;
+      const openExtensions = act(t('action.openExtensions'), () => run('openExtensionsPage', { browser: ui.settings.browser }));
+      const update = act(t('action.update'), () => run('updateProduct', { productId: id }));
+      const set = (tone, iconName, line, action, extra) => Object.assign(model, { tone, icon: iconName, line, action }, extra);
+      model.version = product.installedVersion;
+      model.update = product.updateAvailable;
+      model.rollback = product.canRollback ? product.rollbackVersion : null;
+
+      if (isRunning(operation)) {
+        return set('busy', 'refresh', operation.status === 'replacing' ? t('state.replacing') : t('state.downloading', { version: operation.version }), null, { busy: true, update: false, installed: Boolean(product.installedVersion) });
+      }
+      if (!product.connected) {
+        if (product.foreignState) model.notes.push(note('warn', t('note.foreign')));
+        return set('quiet', null, product.latestVersion ? t('state.absent') : t('state.absent.offline'), act(t('action.install'), () => openInstall(id)), { installed: false });
+      }
+
+      // Everything that is wrong goes into the notes; the first one is the row's line.
+      const states = [];
+      const push = (order, tone, iconName, line, action, text, actions, extra) => states.push({ order, tone, iconName, line, action, text, actions, extra: extra || {} });
+      if (operation && operation.status === 'recovery_required') {
+        if (operation.manual) {
+          push(0, 'bad', 'error', t('state.recovery.manual'), act(t('action.choose'), () => toggle(id, true), { opens: true }), t('note.recovery.manual'), [
+            act(t('note.recovery.restore'), () => run('resolveRecovery', { productId: id, restore: true }, t('done.recovered')), { primary: true }),
+            act(t('note.recovery.keep'), () => run('resolveRecovery', { productId: id, restore: false }, t('done.kept')))], { open: true });
+        } else {
+          const recover = act(t('action.recover'), () => run('resolveRecovery', { productId: id, restore: true }, t('done.recovered')));
+          push(0, 'bad', 'error', t('state.recovery.auto'), recover, t('note.recovery.auto'));
+        }
+      }
+      if (!product.configured) {
+        const reinstall = act(t('action.reinstall'), () => run('installProduct', { productId: id, folder: product.path }));
+        push(1, 'bad', 'error', t('state.folder'), reinstall, t('note.folder', { name: nameIn(id) }), [act(t('folder.change'), () => changeFolder(id))]);
+      }
+      if (product.configured && !product.registered) {
+        push(2, 'bad', 'error', t('state.unregistered'), act(t('action.reconnect'), () => run('connectFolder', { productId: id, folder: product.path }, t('done.connected'))), t('note.unregistered'));
+      }
+      if (product.requiredHubVersion) {
+        push(3, 'warn', 'warning', t('state.hubRequired', { version: product.latestVersion, hub: product.requiredHubVersion }),
+          act(t('action.updateHub'), () => run('updateHub')), t('note.hubRequired', { version: product.latestVersion, hub: product.requiredHubVersion }));
+      }
+      if (operation && operation.status === 'awaiting_confirmation') {
+        push(5, 'info', 'browser', t('state.awaiting', { version: operation.version }), openExtensions, t('note.awaiting', { version: operation.version }), [], { browserStep: true });
+      }
+      if (operation && operation.status === 'failed') {
+        if (operation.errorCode === 'ROLLED_BACK') {
+          push(7, 'quiet', 'rollback', t('state.rolledback', { version: product.installedVersion }), product.updateAvailable ? update : null, t('note.rolledback', { version: product.skippedVersion || product.latestVersion }));
+          model.update = false;
+        } else if (NOT_STARTED.includes(operation.errorCode)) {
+          push(4, 'warn', 'warning', t('state.expired', { version: operation.version }), openExtensions, t('note.expired', { version: operation.version }));
+        } else if (!CLOSED.includes(operation.errorCode)) {
+          push(3.5, 'bad', 'error', t('state.failed', { version: operation.version }), { ...update, label: t('action.retry') }, t('note.failed', { version: operation.version, reason: reason(operation.errorCode) }));
+        }
+      }
+      const load = product.configured && !(operation && operation.status === 'awaiting_confirmation')
+        && (id === 'movielist' ? Boolean(operation && operation.fresh && operation.status === 'succeeded') : !product.bindingVerified);
+      if (load) {
+        model.steps = true;
+        push(6, 'info', 'browser', t('state.load'), act(t('action.howto'), () => toggle(id, true), { opens: true }), null, [], { browserStep: true, open: Boolean(operation && operation.fresh) });
+      }
+      states.sort((a, b) => a.order - b.order);
+      for (const state of states) if (state.text) model.notes.push(note(state.tone, state.text, [...(state.actions || [])]));
+      if (operation && operation.errorCode === 'RECOVERED_AFTER_INTERRUPTION') model.notes.push(note('quiet', t('note.recovered')));
+      if (product.feedError && product.feedError !== 'HUB_TOO_OLD') model.notes.push(note('quiet', t('note.feed', { reason: reason(product.feedError) })));
+      if (states.length) {
+        const first = states[0];
+        return set(first.tone, first.iconName, first.line, first.action, {
+          problem: states.some(state => state.tone === 'bad' || state.tone === 'warn'), browserStep: Boolean(first.extra.browserStep), open: Boolean(first.extra.open),
+        });
+      }
+      if (product.updateAvailable) return set('info', 'update', t('state.update', { version: product.latestVersion }), update);
+      if (!product.latestVersion || product.feedError) return set('quiet', 'offline', t('state.unchecked'), null);
+      return set('ok', 'check', t('state.ok'), null);
+    }
+
+    function describePlayer(model) {
+      const player = model.player = ui.status.player;
+      const operation = player.operation;
+      const set = (tone, iconName, line, action, extra) => Object.assign(model, { tone, icon: iconName, line, action }, extra);
+      const install = act(t('action.installPlayer'), () => run('installPlayer'));
+      const update = act(t('action.update'), () => run('updatePlayer'));
+      model.version = player.version;
+      model.update = Boolean(player.latestVersion && player.version && !player.needsFullSetup && compareVersions(player.latestVersion, player.version) > 0);
+      if (isRunning(operation)) {
+        const percent = operation.totalBytes ? Math.floor(100 * (operation.downloadedBytes || 0) / operation.totalBytes) : null;
+        const line = operation.status === 'downloading'
+          ? t(percent === null ? 'state.downloading' : 'state.downloading.percent', { version: player.latestVersion, percent })
+          : operation.status === 'verifying' ? t('state.verifying') : t('state.installing');
+        return set('busy', 'refresh', line, null, { busy: true, progress: operation.status === 'downloading' ? percent : null, update: false });
+      }
+      if (operation && (operation.status === 'failed' || operation.status === 'recovery_required') && !CLOSED.includes(operation.errorCode)) {
+        model.notes.push(note('bad', t('note.player.failed', { version: operation.version || player.latestVersion, reason: reason(operation.errorCode) }),
+          [act(t('action.dismiss'), () => run('dismissComponent', { operationId: operation.operationId }))]));
+        return set('bad', 'error', t('state.player.failed'), { ...(player.needsFullSetup ? install : update), label: t('action.retry') }, { problem: true });
+      }
+      if (!player.installed) {
+        model.notes.push(note('quiet', t('note.player.absent', { name: nameIn('movielist') })));
+        return set('quiet', null, t('state.absent.player'), player.latestVersion ? install : null, { installed: false });
+      }
+      if (player.status === 'installation_invalid' || player.status === 'migration_required') {
+        const damaged = player.status === 'installation_invalid';
+        model.notes.push(note(damaged ? 'bad' : 'warn', t(damaged ? 'note.player.damaged' : 'note.player.old')));
+        return set(damaged ? 'bad' : 'warn', damaged ? 'error' : 'warning', t(damaged ? 'state.player.damaged' : 'state.player.old'), player.latestVersion ? { ...install, label: t('action.reinstall') } : null, { problem: true });
+      }
+      if (player.catalogError && player.catalogError !== 'CATALOG_NOT_PUBLISHED') model.notes.push(note('quiet', t('note.feed', { reason: reason(player.catalogError) })));
+      if (model.update) return set('info', 'update', t('state.update', { version: player.latestVersion }), update);
+      if (!player.latestVersion) return set('quiet', 'offline', t('state.unchecked'), null);
+      return set('ok', 'check', t(player.ready ? 'state.ok.running' : player.running === false ? 'state.ok.stopped' : 'state.ok'), null);
+    }
+
+    function describeHub(model) {
+      const hub = model.hub = ui.status.hub;
+      const operation = hub.operation;
+      const set = (tone, iconName, line, action, extra) => Object.assign(model, { tone, icon: iconName, line, action }, extra);
+      const update = act(t('action.update'), () => run('updateHub'));
+      model.version = hub.installedVersion;
+      model.update = hub.updateAvailable;
+      if (isRunning(operation)) return set('busy', 'refresh', `${t('state.hub.running', { version: operation.version })}. ${t('note.hub.running')}`, null, { busy: true, update: false });
+      if (hub.restartNeeded) {
+        model.notes.push(note('info', t('note.hub.restart', { version: hub.installedVersion })));
+        return set('info', 'info', t('state.hub.restart'), act(t('action.restart'), () => run('restartHub')), { update: false });
+      }
+      if (operation && (operation.status === 'failed' || operation.status === 'recovery_required')) {
+        model.notes.push(note('bad', t('note.hub.failed', { reason: reason(operation.errorCode) }), [act(t('action.dismiss'), () => run('dismissComponent', { operationId: operation.operationId }))]));
+        return set('bad', 'error', t('state.hub.failed', { version: operation.version }), { ...update, label: t('action.retry') }, { problem: true });
+      }
+      if (hub.updateAvailable) return set('info', 'update', t('state.update', { version: hub.latestVersion }), update);
+      if (hub.feedError && hub.feedError !== 'HUB_KEY_MISSING') {
+        model.notes.push(note('quiet', t('note.feed', { reason: reason(hub.feedError) })));
+        return set('quiet', 'offline', t('state.unchecked'), null);
+      }
+      return hub.latestVersion ? set('ok', 'check', t('state.ok'), null) : set('quiet', 'info', t('state.unchecked'), null);
+    }
+
+    // The player exists on Windows only and matters only next to MovieList.
+    function componentIds() {
+      const known = ui.status.products.map(product => product.id);
+      const movieList = ui.status.products.find(product => product.id === 'movielist');
+      if (ui.status.player && movieList && (movieList.connected || ui.status.player.installed)) known.push('player');
+      const order = [...ui.settings.order, ...DEFAULTS.order];
+      return known.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    }
+    const isHidden = id => ui.settings.hidden.includes(id);
+
+    // ---- actions ----
+
+    let acting = false;
+    async function run(action, args, done) {
+      if (acting) return null;
+      acting = true;
+      try {
+        const result = await host.call(action, args || {});
+        if (!result.success && result.errorCode !== 'CANCELLED') toast(sentence(reason(result.errorCode, { productId: args && args.productId, ...result })), { bad: true });
+        else if (result.success && done) toast(done);
+        return result;
+      } finally {
+        acting = false;
+        await load(false);
+      }
+    }
+
+    // One after another: the hub first when an extension waits for it,
+    // otherwise last, because replacing the hub closes this window.
+    function updatable() {
+      const ids = [...componentIds(), 'hub'].filter(id => { const model = describe(id); return model.update && !model.problem && !model.busy; });
+      const hubFirst = componentIds().some(id => id !== 'player' && ui.status.products.find(product => product.id === id)?.requiredHubVersion);
+      return hubFirst ? ['hub', ...ids.filter(id => id !== 'hub')].filter(id => ids.includes(id)) : ids;
+    }
+    function updateAll() { ui.queue = updatable(); advance(); render(); }
+    async function advance() {
+      if (!ui.queue.length || acting || [...componentIds(), 'hub'].some(id => describe(id).busy)) return;
+      const id = ui.queue.shift();
+      if (!describe(id).update) { advance(); return; }
+      const result = await run(id === 'hub' ? 'updateHub' : id === 'player' ? 'updatePlayer' : 'updateProduct', { productId: id });
+      if (!result || !result.success) ui.queue = [];
+    }
+
+    async function changeFolder(id) {
+      const product = ui.status.products.find(item => item.id === id);
+      const result = await host.call('chooseFolder', { title: t('host.pick.connect', { name: nameFull(id) }), initial: product.path || '', purpose: 'connect' });
+      if (result.success) await run('connectFolder', { productId: id, folder: result.path }, t('done.connected'));
+    }
+
+    function toggle(id, open) {
+      const next = open === undefined ? !ui.expanded.has(id) : open;
+      if (next) { ui.expanded.add(id); ui.fresh = id; } else ui.expanded.delete(id);
+      render();
+      ui.fresh = null;
+    }
+
+    async function saveSettings(change) {
+      ui.settings = { ...ui.settings, ...change };
+      render();
+      if (options.onSettings) options.onSettings(ui.settings);
+      await host.call('saveSettings', ui.settings);
+    }
+    function hide(id) {
+      const before = ui.settings.hidden;
+      ui.expanded.delete(id);
+      saveSettings({ hidden: [...before, id] });
+      toast(sentence(t('hidden.toast', { name: nameIn(id) })), { undo: () => saveSettings({ hidden: before }) });
+    }
+    const unhide = id => saveSettings({ hidden: ui.settings.hidden.filter(item => item !== id) });
+    function move(id, step) {
+      const visible = componentIds().filter(item => !isHidden(item) || ui.view === 'settings');
+      const neighbour = visible[visible.indexOf(id) + step];
+      if (!neighbour) return;
+      const order = componentIds();
+      order.splice(order.indexOf(id), 1);
+      order.splice(order.indexOf(neighbour) + (step > 0 ? 1 : 0), 0, id);
+      saveSettings({ order });
+    }
+
+    let toastTimer = 0;
+    function toast(text, extra) {
+      ui.toast = { text, ...extra };
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { ui.toast = null; render(); }, ui.toast.bad ? 9000 : ui.toast.undo ? 7000 : 4000);
+      render();
+    }
+
+    // ---- small parts ----
+
+    function button(action, extra) {
+      const { kind, key, iconName } = extra || {};
+      return el('button', { class: 'button' + (kind ? ' ' + kind : ''), type: 'button', 'data-key': key, onclick: action.run }, iconName && icon(iconName), action.label);
+    }
+    const iconButton = (iconName, label, run, key, extra) =>
+      el('button', { class: 'icon-button', type: 'button', 'aria-label': label, title: label, 'data-key': key, onclick: run, ...extra }, icon(iconName));
+    const link = (label, run, key) => el('button', { class: 'link', type: 'button', onclick: run, 'data-key': key }, label);
+    const spinner = () => el('span', { class: 'spinner', 'aria-hidden': 'true' });
+    const TONE_ICONS = { bad: 'error', warn: 'warning', info: 'info', quiet: 'info' };
+
+    function infoBar(tone, text, actions, key) {
+      return el('div', { class: 'info', 'data-tone': tone },
+        icon(TONE_ICONS[tone] || 'info', 'info-icon'),
+        el('p', { class: 'info-text' }, text),
+        actions && actions.length ? el('div', { class: 'info-actions' }, actions.map((action, index) => button(action, { kind: action.primary ? 'primary' : '', key: `${key}-${index}` }))) : null);
+    }
+
+    // A long path breaks after a separator, not in the middle of a name.
+    const breakable = path => path.split(/(?<=[\\/])/).flatMap(part => [part, el('wbr')]);
+
+    function pathLine(id, path) {
+      const target = id === 'player' ? 'player' : id;
+      return el('div', { class: 'path-line' },
+        el('span', { class: 'path', title: path }, breakable(path)),
+        el('span', { class: 'path-actions' },
+          iconButton('copy', t('folder.copy'), () => run('copyText', { text: path }, t('done.copied')), 'copy-' + id),
+          iconButton('folder', t('folder.open'), () => run('openFolder', { target }), 'open-' + id)));
+    }
+
+    // ---- rows ----
+
+    function rowMenu(model) {
+      const { id, product } = model;
+      const items = [];
+      const add = (label, iconName, run, extra) => items.push({ label, iconName, run, ...extra });
+      if (id === 'hub') {
+        add(t('about.report.button'), 'copy', () => run('copyReport', {}, t('done.report')));
+        add(t('about.logs'), 'folder', () => run('openFolder', { target: 'logs' }));
+        items.push('-');
+        add(t('menu.about'), 'info', () => openSettings('about'));
+        return items;
+      }
+      const path = id === 'player' ? model.player.installPath : product.path;
+      if (path) {
+        add(t('folder.open'), 'folder', () => run('openFolder', { target: id }));
+        add(t('folder.copy'), 'copy', () => run('copyText', { text: path }, t('done.copied')));
+      }
+      if (product && product.connected) {
+        if (!model.busy) add(t('folder.change'), null, () => changeFolder(id));
+        items.push('-');
+        add(t('menu.howto'), 'help', () => { ui.stepsFor = id; toggle(id, true); });
+        add(t('menu.extensions'), 'browser', () => run('openExtensionsPage', { browser: ui.settings.browser }));
+        if (model.rollback && !model.busy) add(t('menu.rollback', { version: model.rollback }), 'rollback', () => openRollback(id));
+      }
+      if (product && !product.connected) add(t('folder.connect'), 'folder', () => changeFolder(id));
+      if (items.length) items.push('-');
+      if (isHidden(id)) add(t('menu.unhide'), 'eye', () => unhide(id));
+      else {
+        const visible = componentIds().filter(item => !isHidden(item));
+        add(t('menu.up'), 'up', () => move(id, -1), { disabled: visible[0] === id });
+        add(t('menu.down'), 'down', () => move(id, 1), { disabled: visible.at(-1) === id });
+        add(t('menu.hide'), 'eyeOff', () => hide(id));
+      }
+      return items;
+    }
+
+    function steps(model) {
+      const step = (text, action, key) => el('li', {}, el('span', {}, text), action && link(action.label, action.run, key));
+      return el('section', { class: 'steps' },
+        el('div', {}, el('h3', {}, t('steps.title', { name: nameIn(model.id), browser: browserName() })), model.steps && el('p', { class: 'muted' }, t('note.unverified'))),
+        el('ol', {},
+          step(t('steps.copy'), act(t('steps.copyButton'), () => run('copyText', { text: model.product.path }, t('done.copied'))), 'step-copy'),
+          step(t('steps.open'), act(t('steps.openButton'), () => run('openExtensionsPage', { browser: ui.settings.browser })), 'step-open'),
+          step(t('steps.dev')),
+          step(t('steps.load'))),
+        el('p', { class: 'muted' }, t('steps.manifest')));
+    }
+
+    function details(model) {
+      const { id, product } = model;
+      const parts = model.notes.map((item, index) => infoBar(item.tone, item.text, item.actions, `note-${id}-${index}`));
+      if (product && product.connected && !model.busy && (model.steps || ui.stepsFor === id)) parts.push(steps(model));
+      const facts = [];
+      const fact = (label, ...value) => facts.push(el('div', { class: 'fact' }, el('dt', {}, label), el('dd', {}, value)));
+      if (product && product.connected) fact(t('details.folder'), pathLine(id, product.path));
+      if (product && product.connected && formerOf(id)) fact(t('details.former'), formerOf(id));
+      if (id === 'player' && model.player.installPath) {
+        fact(t('details.folder'), pathLine(id, model.player.installPath));
+        if (model.player.running !== undefined) fact(t('details.service'), model.player.running ? t('details.service.running', { port: model.player.port }) : t('details.service.stopped'));
+      }
+      if (model.rollback && !model.busy) {
+        fact(t('details.previous'), el('div', { class: 'path-line' }, el('span', {}, t('details.previous.text', { version: model.rollback })),
+          button(act(t('menu.rollback', { version: model.rollback }), () => openRollback(id)), { kind: 'small', key: 'rollback-' + id })));
+      }
+      const notes = product && product.notes && (product.updateAvailable || (product.operation && product.operation.status === 'awaiting_confirmation')) ? product.notes : null;
+      if (notes) fact(t('details.notes', { version: product.latestVersion }), el('p', { class: 'release-notes' }, typeof notes === 'string' ? notes : notes[language()]));
+      if (facts.length) parts.push(el('dl', { class: 'facts' }, facts));
+      return parts;
+    }
+
+    function row(id, context) {
+      const model = describe(id);
+      const queued = ui.queue.includes(id) && !model.busy;
+      if (queued) Object.assign(model, { line: t('state.queued'), tone: 'quiet', icon: 'update', action: null });
+      // A decision and the steps after an install open by themselves, once.
+      const openKey = `${id}:${model.line}`;
+      if (model.open && !ui.autoExpanded.has(openKey)) { ui.autoExpanded.add(openKey); ui.expanded.add(id); }
+      const content = details(model);
+      const expandable = content.length > 0;
+      const open = expandable && ui.expanded.has(id);
+      const panel = `details-${id}`;
+      const menu = event => { event.preventDefault(); openMenu(rowMenu(model), event.type === 'contextmenu' && event.clientX ? { x: event.clientX, y: event.clientY } : event.currentTarget, 'more-' + id); };
+      const primary = model.action && (model.tone === 'bad' || model.tone === 'warn' || model.tone === 'info' || !model.installed) && (context.primaryId === id || (context.welcome && !model.installed));
+      const text = [
+        el('span', { class: 'row-title' }, el('span', { class: 'row-name' }, model.name),
+          model.installed && el('span', { class: 'row-version' }, model.version || t('version.unknown'))),
+        el('span', { class: 'row-line', 'data-tone': model.tone }, model.busy ? spinner() : model.icon && icon(model.icon), el('span', {}, model.line))];
+      return el('li', { class: 'row' + (open ? ' open' : '') + (ui.fresh === id ? ' fresh' : ''), 'data-id': id, 'data-tone': model.tone, oncontextmenu: menu },
+        el('div', { class: 'row-main', onclick: event => { if (expandable && !event.target.closest('button')) toggle(id); } },
+          mark(id),
+          expandable
+            ? el('button', { class: 'row-head', type: 'button', 'aria-expanded': String(open), 'aria-controls': panel, 'data-key': 'row-' + id, onclick: () => toggle(id) }, text)
+            : el('div', { class: 'row-head' }, text),
+          el('div', { class: 'row-actions' },
+            model.action && !(open && model.action.opens) && button(model.action, { kind: primary ? 'primary' : '', key: 'main-' + id }),
+            iconButton('more', t('more.label', { name: model.name }), menu, 'more-' + id, { 'aria-haspopup': 'menu' })),
+          el('span', { class: 'row-chevron' + (expandable ? '' : ' none'), 'aria-hidden': 'true' }, icon('chevron'))),
+        model.busy && el('div', { class: 'bar' + (model.progress === null ? ' moving' : '') }, bar(model.progress)),
+        open && el('div', { class: 'row-details', id: panel }, content));
+    }
+    function bar(percent) {
+      const fill = el('span', { class: 'bar-fill' });
+      if (percent !== null) fill.style.inlineSize = percent + '%';
+      return fill;
+    }
+
+    // ---- main view ----
+
+    function summary(models) {
+      const all = [...models.values()];
+      const problems = all.filter(model => model.problem).length;
+      const updates = updatable().length;
+      const connected = ui.status.products.some(product => product.connected);
+      const offline = ui.status.products.every(product => product.feedError && product.feedError !== 'HUB_TOO_OLD');
+      const checked = ui.checking ? t('checked.now') : ui.checkedAt ? t('checked.at', { time: time(ui.checkedAt) }) : '';
+      if (models.get('hub').busy) return [t('summary.selfupdate'), t('note.hub.running')];
+      if (all.some(model => model.busy)) return [t(all.some(model => model.busy && !model.installed) ? 'summary.installing' : 'summary.working'), checked];
+      if (problems) return [t('summary.problems', { count: problems }), checked];
+      if (!connected) return [t('summary.none'), offline ? t('checked.never') : t('checked.first')];
+      if (offline) return [t('summary.offline'), ui.checking || !ui.checkedAt ? checked : t('checked.offline', { time: time(ui.checkedAt) })];
+      if (all.some(model => model.browserStep)) return [t('summary.browser'), checked];
+      if (updates) return [t('summary.updates', { count: updates }), checked];
+      return [t('summary.ok'), checked];
+    }
+
+    function head(models) {
+      const [title, sub] = summary(models);
+      const many = updatable().length > 1 && ![...models.values()].some(model => model.busy) && !ui.queue.length;
+      const check = iconButton('refresh', `${t('action.check')} (${mac ? '⌘R' : 'F5'})`, () => load(true), 'check', { disabled: ui.checking });
+      if (ui.checking) check.classList.add('spinning');
+      return el('header', { class: 'head', 'data-drag': true },
+        el('div', { class: 'head-text' },
+          // The title bar of Windows already carries the name; macOS shows the name and the state together.
+          mac ? [el('h1', {}, 'Extension Hub'), el('p', { role: 'status' }, title)]
+            : [el('h1', { role: 'status' }, title), el('p', {}, sub)]),
+        el('div', { class: 'head-actions' },
+          many && button(act(t('action.updateAll'), updateAll), { kind: 'primary', key: 'all' }),
+          check,
+          !mac && iconButton('settings', `${t('action.settings')} (Ctrl+,)`, () => openSettings(), 'settings')));
+    }
+
+    function hiddenBlock(hidden, models, context) {
+      if (!hidden.length) return null;
+      const names = hidden.map(nameIn).join(', ');
+      const bad = hidden.map(id => models.get(id)).find(model => model.problem);
+      const other = hidden.map(id => models.get(id));
+      const text = bad ? t('hidden.problem', { name: nameIn(bad.id), state: bad.line.charAt(0).toLowerCase() + bad.line.slice(1) })
+        : other.some(model => model.busy) ? t('hidden.working', { names })
+          : other.some(model => model.update) ? t('hidden.updates', { names }) : t('hidden.title', { names });
+      return el('section', { class: 'hidden' + (ui.hiddenOpen ? ' open' : '') },
+        el('button', { class: 'hidden-head', type: 'button', 'aria-expanded': String(ui.hiddenOpen), 'data-key': 'hidden', 'data-tone': bad ? bad.tone : 'quiet', onclick: () => { ui.hiddenOpen = !ui.hiddenOpen; render(); } },
+          icon(bad ? TONE_ICONS[bad.tone] : 'eyeOff'), el('span', {}, text), icon('chevron', 'chevron')),
+        ui.hiddenOpen && el('ul', { class: 'group' }, hidden.map(id => row(id, context))));
+    }
+
+    function mainView() {
+      const ids = componentIds();
+      const models = new Map([...ids, 'hub'].map(id => [id, describe(id)]));
+      const visible = ids.filter(id => !isHidden(id)), hidden = ids.filter(isHidden);
+      // One primary button in the window: "update all" when it is shown,
+      // otherwise the worst row that has an action.
+      const many = updatable().length > 1;
+      const rank = { bad: 0, warn: 1, info: 2, quiet: 3 };
+      const acting = [...visible, 'hub'].map(id => models.get(id)).filter(model => model.action && model.tone in rank && !(model.installed && model.tone === 'quiet'));
+      const anyOpen = acting.find(model => model.open && ui.expanded.has(model.id));
+      acting.sort((a, b) => rank[a.tone] - rank[b.tone]);
+      const connected = ui.status.products.some(product => product.connected);
+      // At the start both extensions are equal; a move to Applications comes before either.
+      const context = { primaryId: many || anyOpen || !connected ? null : acting[0] && acting[0].id, welcome: !connected && !ui.environment.needsInstall };
+      const welcome = !connected && ui.environment.firstRun;
+      return [head(models),
+        el('div', { class: 'scroll' }, el('div', { class: 'content' },
+          !mac || connected ? null : el('p', { class: 'lead' }, summary(models)[1]),
+          ui.environment.installBusy && infoBar('warn', t('note.busyInstall')),
+          welcome && (mac
+            ? ui.environment.needsInstall && infoBar('warn', t('note.welcome.mac'), [act(t('note.welcome.install'), () => run('installHub').then(refreshEnvironment), { primary: true })], 'move')
+            : infoBar('quiet', t('note.welcome.win'))),
+          visible.length ? el('ul', { class: 'group' }, visible.map(id => row(id, context)))
+            : el('p', { class: 'empty' }, t('hidden.all')),
+          hiddenBlock(hidden, models, context),
+          el('ul', { class: 'group hub-group' }, row('hub', context)),
+          mac && connected && ui.checkedAt && el('p', { class: 'foot' }, ui.checking ? t('checked.now') : t('checked.at', { time: time(ui.checkedAt) }))))];
+    }
+
+    // ---- settings ----
+
+    function openSettings(tab) {
+      ui.tab = tab || (ui.view === 'settings' ? ui.tab : 'general');
+      ui.view = 'settings';
+      render();
+      const root = mac ? options.settings : main;
+      (root.querySelector('[data-key="tab-' + ui.tab + '"]') || root).focus();
+    }
+    function closeSettings() {
+      ui.view = 'main';
+      render();
+      (main.querySelector('[data-key="settings"]') || main.querySelector('[data-key="check"]'))?.focus();
+    }
+
+    function setting(label, text, control, need) {
+      return el('li', { class: 'setting' }, el('div', { class: 'setting-text' }, el('span', { class: 'setting-label' }, label), text && el('span', { class: 'muted' }, text), devNote(need)),
+        control && el('div', { class: 'setting-control' }, control));
+    }
+    // Marks for the approval only: what the host can do today. Not part of the product.
+    const devNote = need => (need && options.notes && options.notes() ? el('span', { class: 'dev-note' }, options.notes()(need, language())) : null);
+
+    function select(key, value, choices, label) {
+      return el('span', { class: 'select' },
+        el('select', { 'aria-label': label, 'data-key': 'set-' + key, onchange: event => saveSettings({ [key]: event.target.value }) },
+          choices.map(([id, text]) => el('option', { value: id, selected: id === value }, text))),
+        icon(mac ? 'updown' : 'chevron'));
+    }
+    function toggleSwitch(checked, label, change, key) {
+      return el('label', { class: 'switch' }, mac ? null : el('span', { class: 'switch-text', 'aria-hidden': 'true' }, t(checked ? 'switch.on' : 'switch.off')),
+        el('input', { type: 'checkbox', role: 'switch', checked, 'aria-label': label, 'data-key': key, onchange: event => change(event.target.checked) }));
+    }
+
+    const PAGES = {
+      general: () => [el('ul', { class: 'group' },
+        setting(t('set.language'), null, select('language', ui.settings.language, ['system', 'ru', 'en'].map(id => [id, t('set.language.' + id)]), t('set.language')), 'language'),
+        setting(t('set.theme'), null, select('theme', ui.settings.theme, ['system', 'light', 'dark'].map(id => [id, t('set.theme.' + id)]), t('set.theme')), 'theme'),
+        setting(t('set.browser'), t('set.browser.text'), select('browser', ui.settings.browser, [['chrome', 'Google Chrome'], ['edge', 'Microsoft Edge']], t('set.browser')), 'browser'))],
+
+      components: () => {
+        const ids = componentIds();
+        const changed = ui.settings.hidden.length || ids.join() !== [...ids].sort((a, b) => DEFAULTS.order.indexOf(a) - DEFAULTS.order.indexOf(b)).join();
+        return [el('p', { class: 'muted page-text' }, t('set.components.text')),
+          el('ul', { class: 'group sortable' }, ids.map((id, index) => {
+            const model = describe(id);
+            return el('li', { class: 'setting', draggable: 'true', 'data-id': id,
+              ondragstart: event => { ui.dragged = id; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', id); event.currentTarget.classList.add('dragged'); },
+              ondragend: () => { ui.dragged = null; render(); },
+              ondragover: event => { if (ui.dragged) { event.preventDefault(); event.currentTarget.classList.toggle('drop-after', ids.indexOf(ui.dragged) < index); event.currentTarget.classList.toggle('drop-before', ids.indexOf(ui.dragged) > index); } },
+              ondragleave: event => event.currentTarget.classList.remove('drop-after', 'drop-before'),
+              ondrop: event => { event.preventDefault(); if (!ui.dragged || ui.dragged === id) return; const order = ids.filter(item => item !== ui.dragged); order.splice(index, 0, ui.dragged); ui.dragged = null; saveSettings({ order }); } },
+              el('span', { class: 'grip', title: t('set.drag') }, icon('grip')), mark(id),
+              el('div', { class: 'setting-text' }, el('span', { class: 'setting-label' }, model.name), el('span', { class: 'muted' }, model.line)),
+              el('div', { class: 'setting-control' },
+                iconButton('up', `${t('menu.up')}: ${model.name}`, () => move(id, -1), 'up-' + id, { disabled: index === 0 }),
+                iconButton('down', `${t('menu.down')}: ${model.name}`, () => move(id, 1), 'down-' + id, { disabled: index === ids.length - 1 }),
+                toggleSwitch(!isHidden(id), t('set.components.show', { name: nameIn(id) }), on => (on ? unhide(id) : saveSettings({ hidden: [...ui.settings.hidden, id] })), 'show-' + id)));
+          })),
+          devNote('components'),
+          el('div', { class: 'page-foot' }, el('p', { class: 'muted' }, t('set.components.hub')),
+            button(act(t('set.components.reset'), () => saveSettings({ hidden: [], order: [...DEFAULTS.order] })), { key: 'reset', kind: changed ? '' : 'idle' }))];
+      },
+
+      folders: () => [el('p', { class: 'muted page-text' }, t('set.folders.text')),
+        el('ul', { class: 'group' }, componentIds().map(id => {
+          const model = describe(id);
+          const path = id === 'player' ? model.player.installPath : model.product.path;
+          return el('li', { class: 'setting folder' }, mark(id),
+            el('div', { class: 'setting-text' }, el('span', { class: 'setting-label' }, model.name, formerOf(id) && ' ', formerOf(id) && el('span', { class: 'former' }, t('name.former', { former: formerOf(id) }))), path ? pathLine(id, path) : el('span', { class: 'muted' }, model.line)),
+            id === 'player' ? null : el('div', { class: 'setting-control' }, path
+              ? button(act(t('folder.changeShort'), () => changeFolder(id)), { key: 'folder-' + id })
+              : button(act(t('action.install'), () => openInstall(id)), { key: 'folder-' + id })));
+        })), devNote('folders')],
+
+      updates: () => {
+        const ids = componentIds().filter(id => describe(id).installed);
+        const hub = describe('hub');
+        return [el('p', { class: 'muted page-text' }, t('set.auto.text')),
+          ids.length ? el('h2', { class: 'group-title' }, t('set.auto')) : null,
+          el('ul', { class: 'group' }, ids.map(id => {
+            const on = ui.settings.autoUpdate[id] !== false;
+            return el('li', { class: 'setting' }, mark(id), el('div', { class: 'setting-text' }, el('span', { class: 'setting-label' }, nameOf(id)), el('span', { class: 'muted' }, t(on ? 'set.auto.on' : 'set.auto.off'))),
+              el('div', { class: 'setting-control' }, toggleSwitch(on, `${t('set.auto')}: ${nameOf(id)}`, value => saveSettings({ autoUpdate: { ...ui.settings.autoUpdate, [id]: value } }), 'auto-' + id)));
+          }), el('li', { class: 'setting' }, mark('hub'), el('div', { class: 'setting-text' }, el('span', { class: 'setting-label' }, hub.name), el('span', { class: 'muted' }, t('set.auto.hub'))))),
+          devNote('auto'),
+          el('div', { class: 'page-foot' }, el('p', { class: 'muted' }, ui.checking ? t('checked.now') : ui.checkedAt ? t('checked.at', { time: time(ui.checkedAt) }) : ''),
+            button(act(t('set.check'), () => load(true)), { key: 'check-now' }))];
+      },
+
+      about: () => {
+        const hub = describe('hub');
+        return [el('div', { class: 'about' }, mark('hub'), el('div', { class: 'about-text' }, el('span', { class: 'about-name' }, 'Extension Hub'),
+          el('span', { class: 'muted' }, `${t('about.version', { version: ui.status.hub.version })}. ${hub.line}`)),
+          hub.action && button(hub.action, { key: 'about-update', kind: 'primary' })),
+        el('ul', { class: 'group' },
+          setting(t('about.report'), t('about.report.text'), button(act(t('about.report.button'), () => run('copyReport', {}, t('done.report'))), { key: 'report' }), 'report'),
+          setting(t('about.logs'), t('about.logs.text'), button(act(t('about.logs.button'), () => run('openFolder', { target: 'logs' })), { key: 'logs' }), 'logs'),
+          setting(t('about.releases'), t('about.releases.text'), button(act(t('about.releases.button'), () => run('openReleases')), { key: 'releases' }), 'releases')),
+        el('ul', { class: 'group' }, setting(t('about.remove'), t('about.remove.text'), button(act(t('about.remove.button'), openRemove), { key: 'remove', kind: 'danger' }), 'remove'))];
+      },
+    };
+
+    function settingsView() {
+      const tabs = el('div', { class: 'tabs', role: 'tablist', 'aria-orientation': mac ? 'horizontal' : 'vertical', 'aria-label': t('settings.title'), onkeydown: event => {
+        const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+        if (!step) return;
+        event.preventDefault();
+        openSettings(TABS[(TABS.indexOf(ui.tab) + step + TABS.length) % TABS.length]);
+      } }, TABS.map(id => el('button', { class: 'tab', type: 'button', role: 'tab', id: 'tab-' + id, 'data-key': 'tab-' + id, 'aria-selected': String(id === ui.tab), 'aria-controls': 'settings-page', tabindex: id === ui.tab ? '0' : '-1', onclick: () => openSettings(id) },
+        icon(TAB_ICONS[id]), el('span', {}, t('settings.' + id)))));
+      return [
+        el('header', { class: 'head settings-head', 'data-drag': true },
+          !mac && iconButton('back', t('settings.back'), closeSettings, 'back'),
+          el('h1', {}, mac ? t('settings.' + ui.tab) : t('settings.title'))),
+        el('div', { class: 'settings-body' }, tabs,
+          el('div', { class: 'scroll' }, el('div', { class: 'content page', role: 'tabpanel', id: 'settings-page', 'aria-labelledby': 'tab-' + ui.tab },
+            !mac && el('h2', { class: 'page-title' }, t('settings.' + ui.tab)), PAGES[ui.tab]()))),
+      ];
+    }
+
+    // ---- dialogs ----
+
+    function openInstall(id) { ui.dialog = { kind: 'install', id, folder: null, error: null, root: ui.view === 'settings' ? 'settings' : 'main' }; render(); }
+    function openRollback(id) { ui.dialog = { kind: 'rollback', id, root: 'main' }; render(); }
+    function openRemove() { ui.dialog = { kind: 'remove', root: 'settings' }; render(); }
+    function closeDialog() { const back = ui.dialog && ui.dialog.back; ui.dialog = null; render(); if (back) focusKey(back); }
+
+    const DIALOGS = {
+      install(dialog) {
+        const product = ui.status.products.find(item => item.id === dialog.id);
+        const name = nameIn(dialog.id), former = formerOf(dialog.id), place = dialog.folder || product.defaultPath;
+        const choose = async () => {
+          const picked = await host.call('chooseFolder', { title: t('host.pick.install', { name }), purpose: 'install' });
+          if (!picked.success) return;
+          const target = await host.call('installTarget', { productId: dialog.id, folder: picked.path });
+          if (target.success) Object.assign(dialog, { folder: target.path, error: null });
+          else dialog.error = sentence(reason(target.errorCode, { productId: dialog.id, ...target }));
+          render();
+        };
+        return {
+          title: t('install.title', { name }),
+          body: [el('p', {}, product.latestVersion ? t('install.text', { version: product.latestVersion }) : t('install.text.noVersion')),
+            el('div', { class: 'path-field' }, el('span', { class: 'path' }, breakable(place)), button(act(t('install.change'), choose), { key: 'choose' })),
+            former && place.includes(former) && el('p', { class: 'muted' }, t('install.former', { former })),
+            dialog.folder && link(t('install.reset'), () => { dialog.folder = null; render(); }, 'install-reset'),
+            dialog.error && infoBar('bad', dialog.error),
+            product.feedError && !product.latestVersion && infoBar('warn', t('note.feed', { reason: reason(product.feedError) })),
+            product.foreignState && infoBar('warn', t('note.foreign')),
+            el('p', { class: 'muted' }, t('install.next')),
+            link(t('install.connect'), async () => { closeDialog(); await changeFolder(dialog.id); }, 'install-connect')],
+          primary: act(t('install.button'), async () => { const { id, folder } = dialog; closeDialog(); if (ui.view === 'settings' && !mac) closeSettings(); await run('installProduct', { productId: id, folder: folder || '' }); }),
+        };
+      },
+      rollback(dialog) {
+        const model = describe(dialog.id);
+        return {
+          alert: true, title: t('rollback.title', { name: nameIn(model.id), version: model.rollback }),
+          body: [el('p', {}, t('rollback.text', { current: model.version }))],
+          primary: act(t('rollback.button'), () => { const version = model.rollback; closeDialog(); run('rollback', { productId: dialog.id }, t('done.rolledback', { version })); }),
+        };
+      },
+      remove() {
+        return {
+          alert: true, title: t('remove.title'), danger: true,
+          body: [el('p', {}, t('remove.text')), ui.status.player && ui.status.player.installed && !mac && el('p', { class: 'muted' }, t('remove.player'))],
+          primary: act(t('remove.button'), () => { closeDialog(); run('removeHub', {}, t('remove.done')); }),
+        };
+      },
+    };
+
+    function dialogView() {
+      const dialog = DIALOGS[ui.dialog.kind](ui.dialog);
+      const primary = button(dialog.primary, { kind: dialog.danger ? 'primary danger' : 'primary', key: 'dialog-primary' });
+      const cancel = button(act(t('action.cancel'), closeDialog), { key: 'dialog-cancel' });
+      return el('div', { class: 'scrim' + (ui.dialog.shown ? '' : ' enter'), 'data-kind': dialog.alert ? 'alert' : 'sheet' },
+        el('div', { class: 'dialog', role: dialog.alert ? 'alertdialog' : 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dialog-title', onkeydown: trapFocus },
+          el('div', { class: 'dialog-body' }, mac && dialog.alert && mark('hub'), el('h2', { id: 'dialog-title' }, dialog.title), dialog.body),
+          // Windows puts the action first, macOS puts it last.
+          el('div', { class: 'dialog-actions' }, mac ? [cancel, primary] : [primary, cancel])));
+    }
+    function trapFocus(event) {
+      if (event.key !== 'Tab') return;
+      const items = [...event.currentTarget.querySelectorAll('button:not(:disabled), select, input')];
+      const edge = event.shiftKey ? items[0] : items.at(-1);
+      if (document.activeElement === edge) { event.preventDefault(); (event.shiftKey ? items.at(-1) : items[0]).focus(); }
+    }
+
+    // ---- menus ----
+
+    function openMenu(items, anchor, backKey, root) {
+      closeMenu();
+      const layer = root || (anchor instanceof Element ? anchor.closest('[data-window]') : null) || main;
+      const node = el('div', { class: 'menu', role: 'menu', tabindex: '-1' }, items.map(item => item === '-' ? el('div', { class: 'menu-line', role: 'separator' })
+        : el('button', { class: 'menu-item', role: 'menuitem', type: 'button', tabindex: '-1', disabled: item.disabled, onclick: () => { closeMenu(true); item.run(); } },
+          mac && !item.keepIcon ? null : el('span', { class: 'menu-icon' }, item.iconName && icon(item.iconName)), el('span', { class: 'menu-label' }, item.label), item.hint && el('span', { class: 'menu-hint' }, item.hint))));
+      layer.append(node);
+      const area = layer.getBoundingClientRect(), size = node.getBoundingClientRect();
+      const box = anchor instanceof Element ? anchor.getBoundingClientRect() : null;
+      let left = box ? (items.alignStart ? box.left : box.right - size.width) : anchor.x;
+      let top = box ? box.bottom + (items.alignStart ? 0 : 4) : anchor.y;
+      if (top + size.height > area.bottom - 8) top = box ? Math.max(area.top + 8, box.top - size.height - 4) : area.bottom - 8 - size.height;
+      left = Math.min(Math.max(left, area.left + 8), area.right - 8 - size.width);
+      node.style.left = left - area.left + 'px';
+      node.style.top = Math.max(top, area.top + 4) - area.top + 'px';
+      ui.menu = { node, backKey };
+      const enabled = () => [...node.querySelectorAll('.menu-item:not(:disabled)')];
+      node.addEventListener('keydown', event => {
+        const list = enabled(), at = list.indexOf(document.activeElement);
+        const next = { ArrowDown: list[(at + 1) % list.length], ArrowUp: list[(at - 1 + list.length) % list.length], Home: list[0], End: list.at(-1) }[event.key];
+        if (next) { event.preventDefault(); next.focus(); }
+        if (event.key === 'Escape' || event.key === 'Tab') { event.preventDefault(); event.stopPropagation(); closeMenu(true); }
+      });
+      node.addEventListener('pointermove', event => { const item = event.target.closest('.menu-item:not(:disabled)'); if (item && item !== document.activeElement) item.focus({ preventScroll: true }); });
+      const byKeyboard = anchor instanceof Element && anchor.matches(':focus-visible');
+      (byKeyboard && enabled()[0] || node).focus({ preventScroll: true });
+      return node;
+    }
+    function closeMenu(restore) {
+      if (!ui.menu) return;
+      const { node, backKey } = ui.menu;
+      ui.menu = null;
+      node.remove();
+      if (options.onMenuClosed) options.onMenuClosed();
+      if (restore && backKey) focusKey(backKey);
+    }
+    document.addEventListener('pointerdown', event => { if (ui.menu && !ui.menu.node.contains(event.target)) closeMenu(); }, { signal: options.signal });
+
+    // ---- painting ----
+
+    const roots = () => (mac ? [main, options.settings] : [main]);
+    function focusKey(key) { for (const root of roots()) { const node = root.querySelector(`[data-key="${CSS.escape(key)}"]`); if (node) { node.focus({ preventScroll: true }); return; } } }
+
+    function fill(root, content, dialog) {
+      const scrolls = [...root.querySelectorAll('.scroll')].map(node => node.scrollTop);
+      const view = el('div', { class: 'view' }, content);
+      if (dialog) view.inert = true;
+      root.replaceChildren(view, ...(dialog ? [dialog] : []),
+        el('div', { class: 'toast-place', role: 'status', 'aria-live': 'polite' }));
+      if (ui.toast && (mac ? (ui.view === 'settings') === (root === options.settings) : true)) {
+        root.lastChild.append(el('div', { class: 'toast' + (ui.toast.bad ? ' bad' : '') }, icon(ui.toast.bad ? 'error' : 'check'), el('span', {}, ui.toast.text),
+          ui.toast.undo && link(t('action.undo'), () => { const undo = ui.toast.undo; ui.toast = null; undo(); }, 'undo')));
+      }
+      [...root.querySelectorAll('.scroll')].forEach((node, index) => { if (root.dataset.page === pageKey(root)) node.scrollTop = scrolls[index] || 0; });
+      root.dataset.page = pageKey(root);
+    }
+    const pageKey = root => (root === options.settings || ui.view === 'settings' ? ui.tab : 'main');
+
+    function render() {
+      if (!ui.status) return;
+      closeMenu();
+      const key = document.activeElement && roots().some(root => root.contains(document.activeElement)) ? document.activeElement.dataset.key : null;
+      const visible = Boolean(key && document.activeElement.matches(':focus-visible'));
+      const dialog = ui.dialog ? dialogView() : null;
+      const inSettings = ui.dialog && ui.dialog.root === 'settings';
+      if (mac) {
+        fill(main, mainView(), !inSettings && dialog);
+        options.settings.hidden = ui.view !== 'settings';
+        if (ui.view === 'settings') fill(options.settings, settingsView(), inSettings && dialog);
+      } else fill(main, ui.view === 'settings' ? settingsView() : mainView(), dialog);
+      if (ui.dialog && !ui.dialog.shown) { ui.dialog.shown = true; ui.dialog.back = key; focusKey(ui.dialog.kind === 'remove' ? 'dialog-cancel' : 'dialog-primary'); }
+      else if (key) { focusKey(key); if (visible) document.activeElement?.classList.add('keep-focus'); }
+      if (options.onRender) options.onRender(api);
+    }
+
+    async function refreshEnvironment() {
+      const environment = await host.call('environment', {});
+      if (environment.success) ui.environment = environment;
+      render();
+    }
+
+    let timer = 0, loading = false;
+    async function load(refresh) {
+      if (loading) return;
+      loading = true;
+      clearTimeout(timer);
+      if (refresh) { ui.checking = true; render(); }
+      let delay = 15000;
+      try {
+        const status = await host.call('status', { refresh });
+        if (status.success) {
+          ui.status = status;
+          if (status.checkedAt) ui.checkedAt = new Date(status.checkedAt);
+          if ([...componentIds(), 'hub'].some(id => describe(id).busy) || ui.queue.length) delay = options.poll || 1500;
+        }
+      } finally {
+        loading = false;
+        if (refresh) ui.checking = false;
+        render();
+        timer = setTimeout(() => { if (!options.signal?.aborted) load(false); }, delay);
+      }
+      advance();
+    }
+
+    function keys(event) {
+      const command = mac ? event.metaKey || event.ctrlKey : event.ctrlKey;
+      if (event.key === 'F5' || (command && event.code === 'KeyR')) { event.preventDefault(); load(true); return; }
+      if (command && event.code === 'Comma') { event.preventDefault(); openSettings(); return; }
+      if (event.key === 'Escape') {
+        if (ui.dialog) closeDialog();
+        else if (ui.view === 'settings') closeSettings();
+        return;
+      }
+      if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && document.activeElement?.closest('.row-main')) {
+        const rows = [...main.querySelectorAll('.row')].map(item => item.querySelector('button.row-head, .row-actions button'));
+        const at = [...main.querySelectorAll('.row')].indexOf(document.activeElement.closest('.row'));
+        const next = rows[at + (event.key === 'ArrowDown' ? 1 : -1)];
+        if (next) { event.preventDefault(); next.focus(); }
+      }
+    }
+    document.addEventListener('keydown', keys, { signal: options.signal });
+
+    const api = { ui, t, render, load, openSettings, closeSettings, openMenu, closeMenu, language, updateAll, updatable, icon, el, toggle, nameIn };
+    api.ready = (async () => {
+      const saved = await host.call('readSettings', {});
+      if (saved.success) ui.settings = { ...DEFAULTS, ...saved.settings };
+      if (options.onSettings) options.onSettings(ui.settings);
+      await refreshEnvironment();
+      await load(false);
+    })();
+    return api;
+  }
+
+  window.HubApp = { create };
+})();
+</script>
+  <script>
+'use strict';
+
+// Mockup only: a pretend host. It answers the actions of HubWindow.RunAction
+// (and the new ones listed in docs/design/README.md) and plays the updates out
+// with timers, so the window can be clicked through. Nothing touches the disk.
+(() => {
+  const PATHS = {
+    win: { movielist: 'C:\\Users\\user\\AppData\\Local\\MovieList\\Extension', binder: 'C:\\Users\\user\\AppData\\Local\\Binder\\Extension', player: 'C:\\Program Files\\MediaPlayer Suite', own: 'D:\\Programs\\Browser\\MovieList', },
+    mac: { movielist: '/Users/user/Extension Hub/MovieList', binder: '/Users/user/Extension Hub/Binder', own: '/Users/user/Extensions/MovieList' },
+  };
+  const NOTES = {
+    movielist: null,
+    binder: { ru: 'Колода открывается быстрее, подсказки больше не закрывают карты, исправлен перенос длинных названий.', en: 'The deck opens faster, hints no longer cover the cards, and long names wrap correctly.' },
+  };
+
+  const STATES = [
+    ['idle', 'Всё обновлено'],
+    ['firstrun', 'Первый запуск'],
+    ['first', 'Второе расширение не установлено'],
+    ['loadsteps', 'Установлено, осталось загрузить'],
+    ['updates', 'Есть обновления'],
+    ['working', 'Идёт обновление'],
+    ['trouble', 'Сбои: прервалось, не установилось'],
+    ['expired', 'Новая версия не запускалась'],
+    ['rolledback', 'Откат, пустая папка, новое окно хаба'],
+    ['player', 'Плеер повреждён'],
+    ['noplayer', 'Плеер не установлен'],
+    ['selfupdate', 'Хаб обновляет себя'],
+    ['offline', 'Нет интернета'],
+    ['empty', 'Первый запуск без интернета'],
+    ['hidden', 'Скрытый Binder в порядке'],
+    ['hiddentrouble', 'Скрытый Binder со сбоем'],
+    ['hiddenall', 'Скрыто всё'],
+  ];
+
+  function build(name, os) {
+    const paths = PATHS[os];
+    const base = { connected: true, configured: true, registered: true, updateAvailable: false, feedError: null, requiredHubVersion: null, bindingVerified: true, skippedVersion: null, foreignState: false, notes: null, operation: null, canRollback: false, rollbackVersion: null };
+    const movieList = { ...base, id: 'movielist', folderName: 'MovieList', path: paths.movielist, defaultPath: paths.movielist, installedVersion: '1.8.4', latestVersion: '1.8.4', hasPlayer: true };
+    const binder = { ...base, id: 'binder', folderName: 'Binder', path: paths.binder, defaultPath: paths.binder, installedVersion: '0.3.2', latestVersion: '0.3.2', hasPlayer: false };
+    const hub = { version: '2.1.1', installedVersion: '2.1.1', latestVersion: '2.1.1', updateAvailable: false, feedError: null, restartNeeded: false, operation: null };
+    const player = os === 'mac' ? null : { installed: true, installPath: paths.player, version: '1.4.0', status: 'installed', running: true, ready: true, port: 8765, latestVersion: '1.4.0', needsFullSetup: false, catalogError: null, operation: null };
+    const world = { products: [movieList, binder], hub, player, settings: {}, environment: { installBusy: false, firstRun: false, needsInstall: false }, offline: false };
+    const operation = (status, version, more) => ({ operationId: 'a1', status, version, errorCode: null, manual: false, fresh: false, ...more });
+    const absent = product => Object.assign(product, { connected: false, configured: false, registered: false, path: null, installedVersion: null, bindingVerified: false });
+    const older = (product, latest) => Object.assign(product, { latestVersion: latest, updateAvailable: true, notes: NOTES[product.id] });
+    const noPlayer = () => player && Object.assign(player, { installed: false, version: null, installPath: null, status: 'not_installed', running: undefined, ready: false, needsFullSetup: true });
+    const cut = product => Object.assign(product, { latestVersion: null, feedError: 'NETWORK_UNAVAILABLE' });
+
+    switch (name) {
+      case 'firstrun': absent(movieList); absent(binder); noPlayer(); world.environment = { installBusy: false, firstRun: true, needsInstall: os === 'mac' }; break;
+      case 'first': absent(binder); break;
+      case 'loadsteps':
+        Object.assign(binder, { bindingVerified: false, operation: operation('succeeded', '0.3.2', { fresh: true }) }); break;
+      case 'updates':
+        older(movieList, '1.9.0'); older(binder, '0.4.0'); if (player) player.latestVersion = '1.5.0';
+        Object.assign(hub, { latestVersion: '2.2.0', updateAvailable: true }); break;
+      case 'working':
+        Object.assign(movieList, { installedVersion: '1.9.0', latestVersion: '1.9.0', operation: operation('awaiting_confirmation', '1.9.0'), canRollback: true, rollbackVersion: '1.8.4' });
+        older(binder, '0.4.0').operation = operation('downloading', '0.4.0');
+        if (player) Object.assign(player, { latestVersion: '1.5.0', operation: { operationId: 'p1', status: 'downloading', version: '1.5.0', totalBytes: 100, downloadedBytes: 42 } }); break;
+      case 'trouble':
+        movieList.operation = operation('recovery_required', '1.9.0', { manual: true });
+        Object.assign(older(binder, '0.4.0'), { operation: operation('failed', '0.4.0', { errorCode: 'EXECUTION_FAILED' }), requiredHubVersion: '2.2.0', registered: false });
+        if (player) Object.assign(player, { latestVersion: '1.5.0', operation: { operationId: 'p1', status: 'failed', version: '1.5.0', errorCode: 'ELEVATION_DECLINED' } });
+        Object.assign(hub, { latestVersion: '2.2.0', updateAvailable: true, operation: { operationId: 'h1', status: 'failed', version: '2.2.0', errorCode: 'HUB_UPDATE_INTERRUPTED' } });
+        world.environment.installBusy = true; break;
+      case 'expired':
+        Object.assign(binder, { installedVersion: '0.4.0', latestVersion: '0.4.0', operation: operation('failed', '0.4.0', { errorCode: 'CONFIRMATION_EXPIRED' }), canRollback: true, rollbackVersion: '0.3.2' }); break;
+      case 'rolledback':
+        Object.assign(movieList, { configured: false, installedVersion: null, latestVersion: '1.9.0' });
+        Object.assign(older(binder, '0.4.0'), { skippedVersion: '0.4.0', operation: operation('failed', '0.4.0', { errorCode: 'ROLLED_BACK' }) });
+        Object.assign(hub, { installedVersion: '2.2.0', latestVersion: '2.2.0', restartNeeded: true }); break;
+      case 'player': if (player) Object.assign(player, { status: 'installation_invalid', needsFullSetup: true, running: false, ready: false, latestVersion: '1.5.0' }); break;
+      case 'noplayer': noPlayer(); break;
+      case 'selfupdate': Object.assign(hub, { latestVersion: '2.2.0', updateAvailable: true, operation: { operationId: 'h1', status: 'downloading', version: '2.2.0', errorCode: null } }); break;
+      case 'offline': cut(movieList); cut(binder); if (player) Object.assign(player, { latestVersion: null, catalogError: 'NETWORK_UNAVAILABLE' }); Object.assign(hub, { latestVersion: null, feedError: 'NETWORK_UNAVAILABLE' }); world.offline = true; break;
+      case 'empty':
+        cut(absent(movieList)); cut(absent(binder)).foreignState = true; noPlayer(); if (player) player.latestVersion = null;
+        Object.assign(hub, { latestVersion: null, feedError: 'NETWORK_UNAVAILABLE' }); world.offline = true; world.environment.firstRun = true; break;
+      case 'hidden': older(binder, '0.4.0'); world.settings.hidden = ['binder']; break;
+      case 'hiddentrouble': older(binder, '0.4.0').operation = operation('failed', '0.4.0', { errorCode: 'EXECUTION_FAILED' }); world.settings.hidden = ['binder']; break;
+      case 'hiddenall': world.settings.hidden = ['movielist', 'player', 'binder']; break;
+    }
+    return world;
+  }
+
+  // frozen: nothing moves on its own (for screenshots).
+  function createHost({ os, state, settings, frozen, pickFolder, changed }) {
+    const world = build(state, os);
+    const checkedAt = new Date(); checkedAt.setMinutes(checkedAt.getMinutes() - (world.offline ? 185 : 4));
+    if (frozen) checkedAt.setHours(14, 20);
+    let saved = { ...settings, ...world.settings };
+    let last = state === 'empty' ? null : checkedAt;
+    const wait = (ms, next) => setTimeout(() => { next(); changed(); }, ms);
+    const find = id => world.products.find(product => product.id === id);
+
+    function startProduct(product, fresh) {
+      const version = product.latestVersion, previous = product.installedVersion;
+      const operation = product.operation = { operationId: 'n' + Date.now(), status: 'downloading', version, errorCode: null, manual: false, fresh };
+      wait(2200, () => {
+        operation.status = 'replacing';
+        wait(1200, () => {
+          Object.assign(product, { connected: true, configured: true, registered: true, installedVersion: version, updateAvailable: false, skippedVersion: null, requiredHubVersion: null });
+          if (fresh) { Object.assign(product, { bindingVerified: false }); operation.status = 'succeeded'; return; }
+          Object.assign(product, { canRollback: Boolean(previous), rollbackVersion: previous });
+          operation.status = 'awaiting_confirmation';
+          wait(3200, () => { if (operation.status === 'awaiting_confirmation') { operation.status = 'succeeded'; product.bindingVerified = true; } });
+        });
+      });
+    }
+    function startPlayer() {
+      const player = world.player;
+      const operation = player.operation = { operationId: 'p' + Date.now(), status: 'downloading', version: player.latestVersion, totalBytes: 100, downloadedBytes: 0 };
+      const step = () => {
+        operation.downloadedBytes += 13;
+        if (operation.downloadedBytes < 100) { wait(300, step); return; }
+        operation.status = 'installing';
+        wait(1500, () => Object.assign(player, { operation: null, installed: true, status: 'installed', version: player.latestVersion, needsFullSetup: false, running: true, ready: true, port: 8765, installPath: PATHS.win.player }));
+      };
+      wait(300, step);
+    }
+
+    function answer(action, args) {
+      const product = find(args.productId);
+      const fail = (errorCode, more) => ({ success: false, errorCode, ...more });
+      const ok = { success: true };
+      const offline = world.offline && fail('FEED_UNAVAILABLE');
+      switch (action) {
+        case 'readSettings': return { success: true, settings: saved };
+        case 'saveSettings': saved = args; return ok;
+        case 'environment': return { success: true, ...world.environment };
+        case 'status': if (args.refresh && !world.offline && !frozen) last = new Date(); return { success: true, hub: world.hub, products: world.products, player: world.player, checkedAt: last };
+        case 'installTarget': return /Program Files|\/Applications/.test(args.folder) ? fail('FOLDER_PROTECTED', { path: args.folder })
+          : os === 'mac' && /\/(Desktop|Documents|Downloads)/.test(args.folder) ? fail('FOLDER_CONSENT')
+          : { success: true, path: args.folder + (os === 'mac' ? '/' : '\\') + product.folderName };
+        case 'connectFolder':
+          if (/Downloads|Extensions$/.test(args.folder)) return fail('FOLDER_NO_MANIFEST');
+          Object.assign(product, { connected: true, configured: true, registered: true, path: args.folder, installedVersion: product.installedVersion || product.latestVersion || '0.3.2', bindingVerified: false }); return ok;
+        case 'installProduct': if (offline) return offline; product.path = args.folder || product.defaultPath; product.connected = true; startProduct(product, true); return ok;
+        case 'updateProduct': if (offline) return offline; startProduct(product, false); return ok;
+        case 'rollback': Object.assign(product, { operation: { operationId: 'r1', status: 'failed', version: product.installedVersion, errorCode: 'ROLLED_BACK' }, skippedVersion: product.installedVersion, latestVersion: product.installedVersion, installedVersion: product.rollbackVersion, updateAvailable: true, canRollback: false, rollbackVersion: null }); return ok;
+        case 'resolveRecovery': product.operation = { operationId: 'c1', status: 'failed', version: '', errorCode: args.restore ? 'RECOVERED_AFTER_INTERRUPTION' : 'RECOVERY_DISMISSED' }; if (product.installedVersion !== '1.9.0') Object.assign(product, { latestVersion: '1.9.0', updateAvailable: true }); return ok;
+        case 'installPlayer': case 'updatePlayer': if (offline) return offline; startPlayer(); return ok;
+        case 'updateHub': if (offline) return offline; if (world.products.some(item => item.operation && ['downloading', 'replacing'].includes(item.operation.status))) return fail('PRODUCT_BUSY');
+          world.hub.operation = { operationId: 'h2', status: 'downloading', version: world.hub.latestVersion, errorCode: null };
+          wait(3200, () => { Object.assign(world.hub, { operation: null, version: world.hub.latestVersion, installedVersion: world.hub.latestVersion, updateAvailable: false }); world.products.forEach(item => { item.requiredHubVersion = null; }); }); return ok;
+        case 'restartHub': Object.assign(world.hub, { restartNeeded: false, version: world.hub.installedVersion }); return ok;
+        case 'dismissComponent': if (world.hub.operation) world.hub.operation = null; else if (world.player) world.player.operation = null; return ok;
+        case 'installHub': world.environment.needsInstall = false; return ok;
+        default: return ok;
+      }
+    }
+    return {
+      world,
+      call: async (action, args) => {
+        if (action === 'chooseFolder') return pickFolder(args);
+        await new Promise(resolve => setTimeout(resolve, frozen ? 0 : action === 'status' && args.refresh ? 900 : 40));
+        return structuredClone(answer(action, args || {}));
+      },
+    };
+  }
+
+  window.HUB_MOCK = { STATES, PATHS, createHost };
+})();
+</script>
+  <script>
+'use strict';
+
+// Mockup only: the desk around the window. It draws the window frames that the
+// system draws in reality, the macOS menu bar, the pretend folder dialog and
+// the switcher. The address keeps the choices:
+//   index.html?os=mac&state=trouble&lang=en&theme=dark&view=settings&tab=updates
+//   bare=1 hides the switcher, frozen=1 stops every timer, w= and h= set the size
+(() => {
+  const params = new URLSearchParams(location.search);
+  const choice = (name, allowed, fallback) => (allowed.includes(params.get(name)) ? params.get(name) : fallback);
+  const sizes = { min: [440, 420], usual: [680, 560], large: [1000, 720] };
+  const states = window.HUB_MOCK.STATES.map(([id]) => id);
+  const stage = {
+    os: choice('os', ['win', 'mac'], 'win'), state: choice('state', states, 'updates'), lang: choice('lang', ['system', 'ru', 'en'], 'ru'),
+    theme: choice('theme', ['system', 'light', 'dark'], 'system'), size: choice('size', Object.keys(sizes), 'usual'), notes: params.get('notes') === '1',
+    bare: params.get('bare') === '1', frozen: params.get('frozen') === '1',
+  };
+  const $ = id => document.getElementById(id);
+  const systemDark = matchMedia('(prefers-color-scheme: dark)');
+  let app = null, abort = null, settings = {};
+
+  // What each setting needs from the host. Shown by the switch in the panel.
+  const NEEDS = {
+    language: ['Нужно: хаб хранит настройку и отдаёт коды ошибок вместо русских фраз', 'Needed: the host stores it and returns error codes instead of Russian text'],
+    theme: ['Нужно: хаб хранит настройку и красит заголовок окна', 'Needed: the host stores it and colours the title bar'],
+    browser: ['Открывать Chrome и Edge хаб умеет. Нужно: хранить выбор, на Mac своё открытие', 'The host can open Chrome and Edge. Needed: store the choice, a way to open them on a Mac'],
+    components: ['Нужно только хранить: видимость и порядок знает одно окно', 'Needed: storage only; nothing but the window knows visibility and order'],
+    folders: ['Работает уже сейчас', 'Works today'],
+    auto: ['Сейчас этим владеет каждое расширение. Нужно: хаб хранит выбор и передаёт его, расширения слушаются. До этого раздел показывать нельзя', 'Each extension owns this today. Needed: the host stores and sends the choice, extensions obey it. Until then the section must not be shown'],
+    report: ['Нужно новое действие хаба', 'Needs a new host action'],
+    logs: ['Журналы есть. Нужно разрешить их папку в «Открыть папку»', 'The logs exist. Needed: allow their folder in the open folder action'],
+    releases: ['Нужно новое действие с одним постоянным адресом', 'Needs a new action with one fixed address'],
+    remove: ['Есть как команда --uninstall. Нужно: вызов из окна и удаление файлов хаба', 'Exists as --uninstall. Needed: a call from the window and removal of the hub’s files'],
+  };
+
+  const dark = () => (settings.theme === 'system' || !settings.theme ? systemDark.matches : settings.theme === 'dark');
+
+  function remember() {
+    for (const name of ['os', 'state', 'lang', 'theme', 'size']) params.set(name, stage[name]);
+    if (stage.notes) params.set('notes', '1'); else params.delete('notes');
+    try { history.replaceState(null, '', '?' + params); } catch { /* a file opened from the disk may refuse */ }
+  }
+
+  // ---- the system folder dialog, as a list of typical answers ----
+
+  function pickFolder(args) {
+    const { os } = stage;
+    const ru = app.language() === 'ru';
+    const answers = args.purpose === 'install'
+      ? (os === 'mac' ? [['/Users/user/Extensions', ''], ['/Users/user/Documents', ru ? 'хаб откажет' : 'the hub will refuse']] : [['D:\\Programs', ''], ['C:\\Program Files', ru ? 'хаб откажет' : 'the hub will refuse']])
+      : [[window.HUB_MOCK.PATHS[os].own, ''], [os === 'mac' ? '/Users/user/Extensions' : 'C:\\Users\\user\\Downloads', ru ? 'там нет расширения' : 'no extension there']];
+    const dialog = $('picker');
+    return new Promise(resolve => {
+      const done = result => { dialog.close(); resolve(result); };
+      const cancel = () => resolve({ success: false, errorCode: 'CANCELLED' });
+      dialog.replaceChildren(app.el('p', { class: 'picker-title' }, args.title),
+        app.el('p', {}, ru ? 'Здесь откроется системное окно выбора папки. В макете выберите ответ:' : 'The system folder dialog opens here. In the mockup, pick an answer:'),
+        ...answers.map(([path, hint]) => app.el('button', { type: 'button', onclick: () => done({ success: true, path }) }, path, hint && app.el('span', {}, hint))),
+        app.el('button', { type: 'button', onclick: () => { dialog.close(); cancel(); } }, ru ? 'Отмена' : 'Cancel'));
+      dialog.oncancel = cancel;
+      dialog.showModal();
+    });
+  }
+
+  // ---- macOS menu bar: on a Mac settings live here, not in the toolbar ----
+
+  function menuBar() {
+    const bar = $('menubar');
+    const { t } = app;
+    const edit = command => () => document.execCommand(command);
+    const menus = [
+      ['Extension Hub', [
+        { label: t('mac.about'), run: () => app.openSettings('about') }, { label: t('action.check') + '…', hint: '⌘R', run: () => app.load(true) }, '-',
+        { label: t('action.settings'), hint: '⌘,', run: () => app.openSettings() }, '-',
+        { label: t('mac.hideApp'), hint: '⌘H', run() {} }, { label: t('mac.quit'), hint: '⌘Q', run() {} }]],
+      [t('mac.file'), [{ label: t('action.updateAll'), disabled: app.updatable().length < 2, run: app.updateAll }, '-', { label: t('mac.closeWindow'), hint: '⌘W', run: () => app.closeSettings() }]],
+      [t('mac.edit'), [{ label: t('mac.copy'), hint: '⌘C', run: edit('copy') }, { label: t('mac.selectAll'), hint: '⌘A', run: edit('selectAll') }]],
+      [t('mac.view'), ['movielist', 'binder'].map(id => ({ label: t('set.components.show', { name: app.nameIn(id) }), keepIcon: true, iconName: (app.ui.settings.hidden || []).includes(id) ? null : 'check', run: () => toggleHidden(id) }))],
+      [t('mac.window'), [{ label: t('mac.minimize'), hint: '⌘M', run() {} }]],
+      [t('mac.help'), [{ label: t('about.releases'), run() {} }]],
+    ];
+    bar.replaceChildren(app.el('span', { class: 'apple' }), ...menus.map(([title, items], index) => {
+      const open = event => {
+        items.alignStart = true;
+        $('menubar').querySelectorAll('button').forEach(node => node.classList.toggle('open', node === event.currentTarget));
+        app.openMenu(items, event.currentTarget, null, $('desk'));
+      };
+      return app.el('button', { type: 'button', class: index === 0 ? 'strong' : '', onclick: open, onpointerenter: event => { if (app.ui.menu && bar.querySelector('.open') && !event.currentTarget.classList.contains('open')) open(event); } }, title);
+    }));
+  }
+  function toggleHidden(id) {
+    const hidden = app.ui.settings.hidden || [];
+    app.ui.settings.hidden = hidden.includes(id) ? hidden.filter(item => item !== id) : [...hidden, id];
+    app.render();
+  }
+
+  // ---- windows ----
+
+  function paintTheme() {
+    const theme = dark() ? 'dark' : 'light';
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+  }
+
+  function start() {
+    abort?.abort();
+    clearInterval(start.timer);
+    abort = new AbortController();
+    const mac = stage.os === 'mac';
+    document.documentElement.dataset.os = stage.os;
+    document.documentElement.classList.toggle('bare', stage.bare);
+    const [width, height] = [Number(params.get('w')) || sizes[stage.size][0], Number(params.get('h')) || sizes[stage.size][1]];
+    const frame = $('window');
+    frame.style.width = width + 'px';
+    frame.style.height = height + 'px';
+    $('settings-window').hidden = true;
+    const main = $('app'), settingsRoot = $('settings-app');
+    main.replaceChildren(); settingsRoot.replaceChildren();
+    settings = { language: stage.lang, theme: stage.theme };
+    paintTheme();
+    const host = window.HUB_MOCK.createHost({ os: stage.os, state: stage.state, settings, frozen: stage.frozen, pickFolder, changed: () => app.load(false) });
+    app = window.HubApp.create({
+      os: stage.os, host, main, settings: settingsRoot, signal: abort.signal, poll: 400,
+      notes: () => stage.notes && ((key, language) => NEEDS[key][language === 'ru' ? 0 : 1]),
+      onSettings: next => { settings = next; stage.lang = next.language; stage.theme = next.theme; paintTheme(); syncPanel(); remember(); },
+      onRender: api => { $('settings-window').hidden = !mac || api.ui.view !== 'settings'; document.documentElement.lang = api.language(); if (mac) menuBar(); },
+      onMenuClosed: () => $('menubar').querySelectorAll('.open').forEach(node => node.classList.remove('open')),
+    });
+    window.hubApp = app;
+    app.ready.then(() => { if (params.get('view') === 'settings') { app.openSettings(params.get('tab') || 'general'); params.delete('view'); params.delete('tab'); } });
+  }
+
+  // ---- the switcher ----
+
+  function syncPanel() {
+    for (const input of document.querySelectorAll('#panel [data-choice]')) {
+      const { choice: name } = input.dataset;
+      if (input.type === 'radio') input.checked = input.value === stage[name];
+      else if (input.type === 'checkbox') input.checked = stage[name];
+      else input.value = stage[name];
+    }
+  }
+  function buildPanel() {
+    $('state').replaceChildren(...window.HUB_MOCK.STATES.map(([id, title]) => new Option(title, id)));
+    $('panel').addEventListener('change', event => {
+      const input = event.target, name = input.dataset.choice;
+      if (!name) return;
+      stage[name] = input.type === 'checkbox' ? input.checked : input.value;
+      remember();
+      if (name === 'notes') app.render();
+      else if (name === 'lang' || name === 'theme') {
+        app.ui.settings = { ...app.ui.settings, language: stage.lang, theme: stage.theme };
+        settings = app.ui.settings;
+        paintTheme(); app.render();
+      } else start();
+    });
+    $('restart').addEventListener('click', start);
+  }
+
+  systemDark.addEventListener('change', paintTheme);
+  $('settings-close').addEventListener('click', () => app.closeSettings());
+  buildPanel(); syncPanel(); start();
+})();
+</script>
+</body>
+</html>

@@ -1,16 +1,26 @@
 # Extension Hub
 
-A Windows updater for Chrome extensions that are installed unpacked. One program
-serves several extensions: it replaces an extension folder with a signed release,
-rolls back when the replacement is interrupted or when the user asks, and updates
-itself.
+An updater for Chrome extensions that are installed unpacked, for Windows and
+macOS. One program serves several extensions: it replaces an extension folder with
+a signed release, rolls back when the replacement is interrupted or when the user
+asks, and updates itself.
 
-The code is hub 2.1.1. It grew out of MovieList Hub 1.2.2, which served one
+Download from the [latest release](https://github.com/F1x-hub/ExtensionHub/releases/latest):
+`ExtensionHubSetup.exe` for Windows, `ExtensionHub-mac-arm64.zip` for a Mac with
+Apple silicon and macOS 15 or later. The notes of the release say how to open the
+Mac app the first time: it has no Apple signature, so macOS blocks it until
+"Open Anyway" in System Settings. **The Mac version was checked only on GitHub's
+Macs**, which guard less than an ordinary one; what is not known is in
+[docs/macos.md](docs/macos.md).
+
+The code is hub 2.2.0. It grew out of MovieList Hub 1.2.2, which served one
 extension. Hub 2.0.0 was released on 13 December 2026; 2.0.1 adds the Binder
 mirror; 2.1.0 tells MovieList about its media player over protocol v2, so
 MovieList can move to the shared client, and removes what hubs 1.x left in
 their old folder (`webview\`, `setup-previous.exe`); 2.1.1 lets the user pick
-any place for an extension before the install starts.
+any place for an extension before the install starts; 2.2.0 has a new window in two
+languages, one choice of automatic updates for the window and the extensions, a
+client that no longer misses an update, and the first version for macOS.
 
 ## Products
 
@@ -122,6 +132,31 @@ without proofs), and for components `updateComponent`, `dismissComponent`,
 `setComponentAutoUpdate`. Commands are accepted only from the extension's own
 pages, not from content scripts.
 
+### Automatic updates
+
+Whether the extension and its player update on their own is one choice per
+component, and the hub keeps it (`src/Hub/Engine/AutoUpdates.cs`): the Updates page
+of its settings, the switch of the extension and every browser show the same.
+Nothing chosen means on. With the switch off a release is still offered and can be
+started by hand; the hub itself is updated by an extension whose switch is on.
+
+In protocol v2 this is an addition:
+
+- the answers to `hello`, `status` and `check` carry `autoUpdates`, an object with
+  what was chosen: `extension`, `mediaPlayerSuite`. Empty: nobody has chosen;
+- `auto_update` (`target`, `value`) writes the choice. It changes no file of the
+  extension, so it needs no folder proof;
+- a client that obeys sends its version in `obeysAutoUpdates` with those three
+  questions. The window shows a switch only for such a client, and not after going
+  back to a version older than that.
+
+| Hub | Client | What happens |
+| --- | --- | --- |
+| 2.2 | 2.2 | one choice. "Off" from before is told to the hub once; a switch turned while the hub did not answer is told at the next contact and wins |
+| 2.2 | 2.0, 2.1 | the client ignores the field and obeys the switch of its own browser; the window of the hub shows no switch for it |
+| 2.0, 2.1 | 2.2 | the switch belongs to its browser, as before; the hub hears of it once it is updated |
+| any | protocol v1 | nothing changes |
+
 ### Components
 
 MovieList needs a program besides its folder: the media player
@@ -134,7 +169,7 @@ update is possible, whether only the interactive full Setup helps
 last operation. Binder has no components; its `state.components` is empty.
 
 - A newer player is installed on its own unless the user turned that off
-  (`setComponentAutoUpdate`), and only when nothing else updates: the hub
+  (see Automatic updates), and only when nothing else updates: the hub
   starts one thing at a time, and the client waits for an extension update, a
   hub update or a confirmation to finish.
 - `componentBusyReasons({ componentId })` is asked before a player update;
@@ -220,9 +255,30 @@ publishes its build folder as a test release. Starting the test hub's window
 (`artifacts\test-channel\publish\ExtensionHub.exe`) installs the test hub into
 `ExtensionHub-Test` and registers its two hosts; `--uninstall` removes them.
 
+### On a Mac
+
+```
+npm ci --prefix client && npm run build --prefix client
+node tools/mac-test/kit.mjs --out <new folder>
+```
+
+builds a test app and a zip for one person who has a Mac and nothing of ours: a
+test hub there reads its feeds from files inside the app instead of
+`127.0.0.1:47613`. The app carries two signed test releases (this hub with test
+extension 0.1.0, then the same hub under the next number with 0.1.1), and the menu «Проверка» of the test
+app switches to the second. Only the transport is replaced
+(`src/Hub/Platform/Mac/TestKit.cs`, compiled into the test channel only): the
+signatures, hashes and addresses are checked as always. The keys are made on the
+building machine and only their public halves leave it. `tools/mac-test/run.mjs`
+walks the whole way from the install to the removal on a GitHub runner, with
+pictures of the windows in both languages and themes; `.github/workflows/mac.yml`
+runs it. The release app is built with `tools/release/build-mac.mjs`.
+
 ## Releases
 
-A tag `vX.Y.Z` on `main` starts `.github/workflows/release.yml`:
+A tag `vX.Y.Z` on `main` starts `.github/workflows/release.yml`. What is new is
+written before the tag, in `docs/releases/X.Y.Z.md` (Russian and English): that file
+becomes the text of the release.
 
 1. **build** (no secrets): the tag must be a commit of `main` and equal
    `<Version>` in `src/Hub/ExtensionHub.csproj`; then
@@ -232,24 +288,36 @@ A tag `vX.Y.Z` on `main` starts `.github/workflows/release.yml`:
    (product name `Extension Hub`, `ProductVersion` exactly the version, the
    `--component-probe` answer hubs 1.2.x require, built-in keys equal to
    `src/Hub/Keys`, nothing of the test channel, no private key), the MovieList v1
-   contract, the client build. Then `make-feed.mjs` writes `hub.json` and
-   `hub.lock.json`.
-2. **sign**, in the `release` environment: receives the files and the hashes of
-   the two documents from the build job, compares them, signs with
-   `HUB_SIGNING_KEY` and verifies both signatures with the public key built into
-   the hub. It installs and builds nothing.
-3. **publish**: a draft release with the nine files, the uploaded files compared
+   contract, the client build.
+   **build-mac** (no secrets), at the same time on `macos-26`: the hub's tests,
+   then `build-mac.mjs` publishes the hub, puts the app together, seals it
+   ad hoc with `codesign`, packs it with `ditto`, and checks what comes out of the
+   zip: the seal, the names and the version, the processor, the built-in keys, the
+   probe answer.
+2. **documents** (no secrets): compares the files with the hashes both builds
+   reported; `make-feed.mjs` writes `hub.json`, `hub-mac.json` and `hub.lock.json`.
+3. **sign**, in the `release` environment: receives the files and the hashes of
+   the three documents, compares them, signs with `HUB_SIGNING_KEY` and verifies
+   the signatures with the public key built into the hub. It installs and builds
+   nothing.
+4. **publish**: a draft release with the twelve files, the uploaded files compared
    with the signed ones, then published as the latest release;
-   `releases/latest/download/hub.json` must give the new feed.
-4. **notify**: `repository_dispatch` (`extension-hub-release`) to the Binder and
-   MovieList repositories.
+   `releases/latest/download/` must give the new feeds.
+5. **notify**: `repository_dispatch` (`extension-hub-release`) to `F1x-hub/Binder`
+   and `F1x-hub/Screening`.
 
-The nine files: `ExtensionHubSetup.exe`, the four client files, `hub.json` and
-`hub.lock.json` with their `.sig`. `hub.json` is the hub's own update feed and
-lists the hash of every hub file ever published; the list is carried over from the
-previous release, whose signature is verified first. A version is published once:
-the same version with another file is refused. `hub.lock.json` is what an
-extension repository pins:
+The twelve files: `ExtensionHubSetup.exe`, `ExtensionHub-mac-arm64.zip`, the four
+client files, `hub.json`, `hub-mac.json` and `hub.lock.json` with their `.sig`. A
+feed is the hub's own update feed for one system and lists the hash of every hub
+file ever published for it; the list is carried over from the previous release,
+whose signature is verified first. A version is published once: the same version
+with another file is refused. `hub-mac.json` is apart because released hubs on
+Windows demand the Windows file in `hub.json`; it has the same fields, `platform`,
+and the file in `assets`. Since 2.2.0 every release must carry the Mac files:
+without them the Mac link of the extensions and the update of every Mac hub break.
+
+`hub.lock.json` is what an extension repository pins; nothing about the Mac is in it,
+because an extension takes only the client:
 
 ```json
 {
@@ -270,7 +338,7 @@ extension repository pins:
 ```
 
 Signatures are RSA-PSS with SHA-256 over the bytes of the document, in base64.
-There is no Authenticode signature.
+There is no Authenticode signature and no Apple signature or notarization.
 
 What a release needs in the repository:
 
@@ -286,7 +354,9 @@ What a release needs in the repository:
 `.github/workflows/ci.yml` runs the same build on every push to `main` and every
 pull request, without signing or publishing, and then the test channel: the hub
 tests built for it, its tools, a published test hub that `check-build.mjs` must
-refuse, and `smoke.mjs`.
+refuse, and `smoke.mjs`. `.github/workflows/mac.yml` does the Mac half: the Mac file
+of a release, the hub tests of both channels, and the test app from the install to
+the removal in Chrome and Edge. It also runs on the branch `mac-probe`.
 
 ## Layout
 
@@ -295,11 +365,12 @@ refuse, and `smoke.mjs`.
 | `src/Hub/Core` | product table, build channel, locks, storage, folder rules, archives, feeds, work log |
 | `src/Hub/Engine` | journals and the replacement of an extension folder |
 | `src/Hub/Protocol` | native messaging: v1 for MovieList, v2 for every product |
-| `src/Hub/Self` | installation, migration from hubs 1.x, self-update, uninstall |
+| `src/Hub/Self` | installation, migration from hubs 1.x, self-update, uninstall, the removal from the window (`Removal.cs`) |
 | `src/Hub/Components` | MovieList media player updates as in 1.2.2, and the catalog and player state for protocol v2 (`ComponentFeed.cs`) |
-| `src/Hub/Window`, `src/Hub/Hub` | the hub window and its page |
+| `src/Hub/Window`, `src/Hub/Hub` | the hub window and its page; `WindowActions.cs` holds the actions both systems share, `texts.js` every text in Russian and English, which `Texts.cs` reads for native dialogs and menus |
+| `src/Hub/Platform` | everything Windows and macOS do differently: `IPlatform.cs`, `Windows/`, `Mac/` |
 | `src/Hub/Keys` | public verification keys, `<owner>-<n>.pem`; `src/Hub/Keys.Test` holds those of a test hub and is not in git |
-| `tests/Hub.Tests` | `LegacyChecks.cs` (the checks of 1.2.2), `HubTests.cs` (hub 2), `PlayerChecks.cs` (the media player over v2), `ClientContract.cs` (the client scenarios), `ChannelChecks.cs` (the names of each channel) |
+| `tests/Hub.Tests` | `LegacyChecks.cs` (the checks of 1.2.2), `HubTests.cs` (hub 2), `PlayerChecks.cs` (the media player over v2), `ClientContract.cs` (the client scenarios), `ChannelChecks.cs` (the names of each channel), `WindowChecks.cs` (settings, refusal codes and texts), `MacChecks.cs` (macOS only) |
 | `client/src` | the client: `client.ts` (schedule and decisions), `bridge.ts` (requests to the hub), `store.ts`, `pages.ts`, `platform.ts`, `types.ts` |
 | `client/test` | client tests, the fake browser and the fake hub |
 | `client/example` | a sample product, compiled against the built types |
@@ -308,7 +379,9 @@ refuse, and `smoke.mjs`.
 | `tools` | the recorder and checker of those fixtures, the window preview |
 | `tools/release` | the release build, the check of the published file, `hub.json` and `hub.lock.json`, signing and verification; Node built-ins only |
 | `tools/test-channel` | test keys, the feed server, the publisher of test releases, the test extension, the smoke test |
-| `.github/workflows` | `ci.yml` and `release.yml` |
+| `tools/mac-probe`, `tools/mac-test` | what was asked of macOS before the Mac hub was written; the test app, the kit and the whole run of the Mac hub |
+| `docs` | `macos.md`: research and decisions for macOS; `design/`: the window as it was approved and what differs in the built one; `releases/`: what each release says about itself |
+| `.github/workflows` | `ci.yml`, `mac.yml` and `release.yml` |
 
 ## Command line
 
@@ -319,6 +392,7 @@ refuse, and `smoke.mjs`.
 | `--execute <product> <id>` | replaces a folder for a journaled update |
 | `--recover <product> <id>` | finishes or undoes an interrupted update at logon |
 | `--self-update <id>` | replaces the hub's own files; runs from a temporary copy |
+| `--remove <id>` | removes the hub after "Remove hub…" in its settings; runs from a temporary copy |
 | `--migrate` | moves registrations from a hub 1.x to this hub |
 | `--uninstall [--quiet]` | removes registrations, shortcuts and logon entries; extension folders and state stay |
 
@@ -328,7 +402,8 @@ kept for seven days, without signatures, proofs or query strings.
 
 ## Commands
 
-.NET 10 SDK, Windows.
+.NET 10 SDK, Windows. On a Mac the same projects build the Mac hub;
+`-p:HubRuntime=osx-arm64` compiles it on Windows too, but does not run it.
 
 ```
 node tools/release/build.mjs --out <new folder>
@@ -351,10 +426,10 @@ v1 case; the differences a hub 2 is allowed are listed with their reasons in
 `contracts/movielist-v1/hub2-differences.json`. See
 `contracts/movielist-v1/README.md`.
 
-The last command serves the page of the hub window with canned answers instead of
-the host, for looking at it in a browser: `http://127.0.0.1:3291/?state=idle`
-(`first`, `empty`, `updates`, `working`, `trouble`, `expired`, `rolledback`,
-`selfupdate`).
+The last command serves the page of the hub window with a pretend host, for
+looking at it in a browser. `http://127.0.0.1:3291/` lists every state for both
+systems and languages, also those that are hard to reach in a real hub; the
+address takes `state`, `os`, `lang` and `theme`.
 
 The client is built and tested with Node.js 24:
 
@@ -410,6 +485,31 @@ the test key and Chrome 159 with a clean profile:
   through its own folder dialog. The folder above them, an empty one and one with
   other files give Chrome's missing manifest error.
 
+The window of `docs/design` was walked through the same day in the real WebView2
+window of a test hub at 125 % scaling, with Chrome 159 and a clean profile: the
+install with a refused and an accepted folder, the extension that confirms
+itself, an update from the window, rollback, hiding, order, every setting,
+languages and themes, the keyboard, the smallest size, closing and opening, the
+hub's own update, and its removal. Other scalings were looked at in the preview
+only.
+
+Checked on 2 January 2027 for 2.2.0, in a separate user profile folder, with test
+builds of the code of 2.1.1, 2.2.0 and a next version, and Chromium:
+
+- 2.1.1 replaced itself with 2.2.0 by the call of an extension with the released
+  client 2.1.0; the extension stayed connected and the window opened anew. The six
+  hours for which a hub remembers its last answer were skipped by changing the
+  date of that answer.
+- The switch off in the extension of the old client, carried over to the hub by the
+  new one; off in the window: a version is offered and only the button installs it;
+  on in the extension: the next version comes by itself. Six updates in a row were
+  confirmed without help.
+- Going back to the previous version before the browser confirmed the new one: the
+  removed version is not installed again by itself.
+- Binder built with the new client: one switch, in its settings and in the window.
+- 20 self-updates while a browser called the hub all the time: before the fix 11
+  calls crashed or failed to start the hub, after it none.
+
 Not checked live:
 
 - Everything about hubs 1.x in the field: a 1.2.x hub replacing itself with
@@ -418,16 +518,14 @@ Not checked live:
   `MovieListSetup.exe` after the migration. The test channel cannot repeat
   them (a 1.x hub uses the real names); they are covered by `tests/Hub.Tests`
   and `contracts/movielist-v1` only and need a clean Windows (Windows Sandbox).
-- Updates in real Chrome (Chrome 157 does not load an extension from
-  `--load-extension`), two profiles with one folder, a power cut in the middle of a replacement,
+- Two profiles with one folder, a power cut in the middle of a replacement,
   two products updating in the same minute, the rollback of a broken build,
   Windows Defender and SmartScreen with the unsigned file.
 
 ## Not there yet
 
-- MovieList still talks protocol v1 through its own `UpdateService.js` until
-  its release with the shared client (which needs hub 2.1.0); until then the
-  shared client is used by Binder only.
+- macOS: no ordinary Mac has run it (see `docs/macos.md`, "Still open"), and there
+  is no file for Intel Macs.
 - The daily check that the lock in each extension repository equals the latest
   hub release is not written; each extension checks itself (`hub:check`) and
   syncs on `repository_dispatch` and once a day.

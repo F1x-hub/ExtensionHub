@@ -25,12 +25,19 @@ internal static partial class HubTests
         Same(home, machine.LocalAppData, "a test hub keeps everything in one folder");
         foreach (var path in new[]
                  {
-                     machine.HubRoot, machine.MainExe, machine.HostsDir, machine.LogsDir, machine.WebViewDir, machine.HubStateDir,
-                     machine.SelfUpdateRoot, machine.LegacyRoot, machine.LegacyExe,
-                     Path.Combine(machine.LocalAppData, binder.StateFolder), Path.Combine(machine.LocalAppData, movieList.StateFolder),
-                     Path.Combine(machine.LocalAppData, binder.DefaultFolder), Path.Combine(machine.LocalAppData, movieList.DefaultFolder)
+                     machine.HubRoot, machine.LogsDir, machine.HubStateDir, machine.SelfUpdateRoot,
+#if !HUB_MAC
+                     machine.MainExe, machine.HostsDir, machine.WebViewDir, machine.LegacyRoot, machine.LegacyExe,
+                     Path.Combine(machine.LocalAppData, binder.DefaultFolder), Path.Combine(machine.LocalAppData, movieList.DefaultFolder),
+#endif
+                     Path.Combine(machine.LocalAppData, binder.StateFolder), Path.Combine(machine.LocalAppData, movieList.StateFolder)
                  })
             Check(path.StartsWith(home + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase), "inside the test folder: " + path);
+#if HUB_MAC
+        // What a Mac hub keeps elsewhere has names of its own.
+        Same(Path.Combine(machine.UserProfile, "Applications", "Extension Hub (Test).app"), machine.MainApp, "the test app");
+        Same(Path.Combine(machine.UserProfile, "Extension Hub (Test)"), machine.ExtensionsRoot, "the folder of its extensions");
+#endif
         Check(machine.OtherChannelRoots.SequenceEqual([Path.Combine(system, "ExtensionHub"), Path.Combine(system, "MovieListExtensionUpdater")]),
             "the folders of a release hub are off limits");
 
@@ -63,8 +70,13 @@ internal static partial class HubTests
         Same("release", Channel.Name, "channel");
         Same(system, machine.LocalAppData, "a release hub works in %LOCALAPPDATA%");
         Same(Path.Combine(system, "ExtensionHub"), machine.HubRoot, "hub folder");
+#if HUB_MAC
+        Same(Path.Combine(machine.UserProfile, "Applications", "Extension Hub.app", "Contents", "MacOS", "ExtensionHub"), machine.MainExe, "hub file");
+        Same(Path.Combine(machine.UserProfile, "Extension Hub"), machine.ExtensionsRoot, "the folder of the extensions");
+#else
         Same(Path.Combine(system, "ExtensionHub", "ExtensionHub.exe"), machine.MainExe, "hub file");
         Same(Path.Combine(system, "MovieListExtensionUpdater", "MovieListUpdater.exe"), machine.LegacyExe, "the place of hubs 1.x");
+#endif
         Check(machine.OtherChannelRoots.SequenceEqual([Path.Combine(system, "ExtensionHub-Test")]), "the folder of a test hub is off limits");
 
         Same("com.binder.updater", binder.HostName, "Binder host");
@@ -76,7 +88,7 @@ internal static partial class HubTests
         Same(binder.LatestRoot + "update.json", machine.RewriteUrl(binder.LatestRoot + "update.json"), "addresses are not rewritten");
         Same("https://github.com/F1x-hub/Binder/releases/latest/download/", binder.LatestRoot, "Binder feed address");
         Same("https://github.com/F1x-hub/ExtensionHub/releases/latest/download/", Program.HubLatestRoot, "hub feed address");
-        Check(movieList.HasComponents, "MovieList has the media player");
+        Same(!OperatingSystem.IsMacOS(), movieList.HasComponents, "MovieList has the media player, except on a Mac");
         Same("MovieListExtensionUpdaterRecovery", movieList.RunOnceName, "MovieList RunOnce name");
         Same("ExtensionHubRecovery.binder", binder.RunOnceName, "Binder RunOnce name");
         Check(SigningKeys.For(machine, "movielist").Any(key => key.KeyId == "movielist-1"), "the MovieList key is built in");

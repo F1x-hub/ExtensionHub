@@ -1,6 +1,3 @@
-using System.ComponentModel;
-using System.Diagnostics;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -21,6 +18,10 @@ internal static partial class Program
         WriteIndented = true,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
+
+    // Nothing in it but what Finder writes into every folder it shows.
+    internal static bool IsEmptyFolder(string path) => Directory.EnumerateFileSystemEntries(path)
+        .All(entry => OperatingSystem.IsMacOS() && Path.GetFileName(entry) == ".DS_Store");
 
     private static string ReadOwnVersion()
     {
@@ -61,8 +62,7 @@ internal static partial class Program
                 try { File.Copy(path, path + ".bak", overwrite: true); }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
             }
-            if (!MoveFileEx(temporary, path, MoveFileReplaceExisting | MoveFileWriteThrough))
-                throw new IOException($"Could not write {Path.GetFileName(path)}.", new Win32Exception(Marshal.GetLastWin32Error()));
+            Platform.Current.ReplaceFile(temporary, path);
         }
         finally
         {
@@ -81,12 +81,12 @@ internal static partial class Program
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { return false; }
     }
 
-    private const int MoveFileReplaceExisting = 0x1;
-    private const int MoveFileWriteThrough = 0x8;
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "MoveFileExW")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool MoveFileEx(string existingFileName, string newFileName, int flags);
+    internal static bool TryReadText(string path, out string text)
+    {
+        text = "";
+        try { text = File.ReadAllText(path); return true; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+    }
 
     internal static bool TryDeleteDirectory(string path)
     {
@@ -174,24 +174,6 @@ internal static partial class Program
             builder.Append((char)('a' + (value & 0x0F)));
         }
         return builder.ToString();
-    }
-
-    // Hubs 1.2.x read the version of an installed hub exactly like this before
-    // they replace it; the release build checks the new file the same way.
-    internal static Version? ReadUpdaterVersion(string path)
-    {
-        try
-        {
-            if (!File.Exists(path)) return null;
-            var fileVersion = FileVersionInfo.GetVersionInfo(path).ProductVersion
-                ?? FileVersionInfo.GetVersionInfo(path).FileVersion;
-            var normalized = fileVersion?.Split('+', 2)[0];
-            return TryParseStableVersion(normalized, out var version) ? version : null;
-        }
-        catch
-        {
-            return null;
-        }
     }
 
     internal static Version? ReadCurrentManifestVersion(string installPath)

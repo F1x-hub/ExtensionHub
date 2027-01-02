@@ -242,6 +242,19 @@ test('the client sends only requests the scenarios cover', async () => {
   assert.equal(w.hub.count('hub_update'), 1);
   collect(w);
 
+  // The switch of the extension.
+  await w.browser.send({ type: 'extension-hub', command: 'setAutoUpdate', value: false });
+  assert.deepEqual(w.product.autoUpdates, { extension: false });
+  collect(w);
+
+  // A build that only reads says nothing of obeying.
+  w = world();
+  client = w.start({ enabled: false });
+  client.attach();
+  await client.settled();
+  await command(w.browser, 'check');
+  collect(w);
+
   // MovieList: the player is updated on its own, fails, and the failure is closed.
   const movie = movieWorld();
   movie.hub.publishPlayer(movie.player, { version: '0.2.0' });
@@ -259,9 +272,11 @@ test('the client sends only requests the scenarios cover', async () => {
   collect(movie);
 
   assert.deepEqual([...sent].sort(), [
-    'abandon(operationId,proof,reason)', 'apply(operationId,proof,version)', 'bind(proof)', 'check()', 'check(force)',
+    'abandon(operationId,proof,reason)', 'apply(operationId,proof,version)', 'auto_update(target,value)', 'bind(proof)', 'check(force)',
+    'check(force,obeysAutoUpdates)', 'check(obeysAutoUpdates)',
     'component_apply(componentId,install,operationId,proof,version)', 'component_dismiss(componentId,operationId,proof)',
-    'confirm(operationId,proof,version)', 'hello()', 'hub_update(operationId)', 'status()',
+    'confirm(operationId,proof,version)', 'hello(obeysAutoUpdates)', 'hub_update(operationId)', 'status()',
+    'status(obeysAutoUpdates)',
   ]);
   for (const request of sent) assert.ok(covered.has(request), `the scenarios have no request like ${request}`);
 });

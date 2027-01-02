@@ -114,8 +114,7 @@ internal static partial class HubTests
         var spawned = world.Spawned[^1];
         Check(spawned.Length == 3 && spawned[1] == "--component-worker" && spawned[2] == operationId, "the component worker is started");
         Check(File.Exists(Path.Combine(Program.StateDir(movieList), "components", operationId, "worker.exe")), "the worker copy");
-        Check(world.RunOnceValue("!MovieListComponentRecovery" + Channel.NameTag)?.EndsWith(operationId, StringComparison.Ordinal) == true,
-            "the worker is restarted after a reboot");
+        StartsAfterCrash(world, "!MovieListComponentRecovery" + Channel.NameTag, operationId, "the worker is restarted after a reboot");
         var operation = Player(TestWorld.V2(movieList, "status")).GetProperty("operation");
         Same(operationId, Text(operation, "operationId"), "status shows the operation");
         Same("queued", Text(operation, "status"), "operation status");

@@ -5,9 +5,23 @@
   <PropertyGroup>
     <HubChannel Condition="'$(HubChannel)' == ''">release</HubChannel>
   </PropertyGroup>
+  <!-- The system a hub is built for: win-x64, or osx-arm64 and osx-x64. On a Mac
+       it is that Mac; elsewhere Windows, unless -p:HubRuntime=osx-arm64 says so. -->
+  <PropertyGroup>
+    <HubRuntime Condition="'$(HubRuntime)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">osx-$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</HubRuntime>
+    <HubRuntime Condition="'$(HubRuntime)' == ''">win-x64</HubRuntime>
+    <HubMac Condition="$(HubRuntime.StartsWith('osx-'))">true</HubMac>
+    <HubFramework>net10.0-windows</HubFramework>
+    <HubFramework Condition="'$(HubMac)' == 'true'">net10.0</HubFramework>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(HubMac)' == 'true'">
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)artifacts\mac-$(HubChannel)\obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)artifacts\mac-$(HubChannel)\bin\$(MSBuildProjectName)\</BaseOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+  </PropertyGroup>
   <!-- A test build keeps its intermediate and output files apart, outside the
        project folders, so the two channels never share a compiled file. -->
-  <PropertyGroup Condition="'$(HubChannel)' == 'test'">
+  <PropertyGroup Condition="'$(HubChannel)' == 'test' and '$(HubMac)' != 'true'">
     <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)artifacts\test-channel\obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
     <BaseOutputPath>$(MSBuildThisFileDirectory)artifacts\test-channel\bin\$(MSBuildProjectName)\</BaseOutputPath>
     <!-- The files a release build left in the project folder are not sources. -->

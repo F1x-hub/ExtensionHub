@@ -155,6 +155,110 @@ test('a worker stopped in the middle of an update is replaced by the alarm', asy
   assert.equal(w.hub.count('apply'), 1);
 });
 
+// ---- the folder changes while the client is asking the hub ----
+
+test('a folder replaced between two questions of one pass is not missed', async () => {
+  const w = world();
+  w.hub.publish(w.product, { version: '0.3.0' });
+  const client = w.start();
+  client.attach();
+  await client.settled();
+  assert.equal(w.hub.count('apply'), 1);
+
+  // The executor finishes after the pass has begun and before the hub answers it.
+  w.hub.before.set('status', () => w.hub.swap(w.product));
+  await w.browser.advance(2000);
+  assert.deepEqual([w.browser.state().operation?.status, w.browser.state().phase, w.browser.reloads], ['awaiting_confirmation', 'reload_pending', 1]);
+
+  await w.start().wake();
+  assert.equal(w.product.journal?.status, 'succeeded');
+  assert.equal(w.browser.state().phase, 'idle');
+});
+
+test('a second browser asking while the first one finishes the update is not left on the old version', async () => {
+  const w = world();
+  const second = w.profile();
+  await w.startIn(second).wake();
+  w.hub.publish(w.product, { version: '0.3.0' });
+  const client = w.start();
+  client.attach();
+  await client.settled();
+
+  w.hub.before.set('status', () => {
+    w.hub.swap(w.product);
+    w.product.journal!.status = 'succeeded';
+  });
+  await w.startIn(second).wake();
+  assert.equal(second.reloads, 1);
+});
+
+test('a rollback between two questions of one pass is not missed', async () => {
+  const w = world();
+  w.hub.publish(w.product, { version: '0.3.0' });
+  const client = w.start();
+  client.attach();
+  await client.settled();
+  w.hub.swap(w.product);
+  await w.browser.advance(2000);
+  await w.start().wake();
+  assert.equal(w.browser.runningVersion, '0.3.0');
+
+  w.hub.before.set('status', () => w.hub.rollback(w.product, '0.2.0'));
+  await w.start().wake();
+  assert.equal(w.browser.reloads, 2);
+  await w.start().wake();
+  assert.deepEqual([w.browser.runningVersion, w.browser.state().operation?.errorCode], ['0.2.0', 'ROLLED_BACK']);
+  assert.equal(w.hub.count('apply'), 1, 'the version the person left is not installed again');
+});
+
+for (const action of ['hello', 'check'])
+  test(`an update made elsewhere while the client waits for "${action}" is picked up by the same pass`, async () => {
+    const w = world();
+    w.hub.publish(w.product, { version: '0.3.0' });
+    w.hub.before.set(action, () => w.hub.updateElsewhere(w.product));
+    const client = w.start();
+    client.attach();
+    await client.settled();
+    assert.equal(w.browser.reloads, 1);
+    assert.equal(w.hub.count('apply'), 0);
+  });
+
+test('an update somebody else started a moment before this one is followed', async () => {
+  const w = world();
+  const client = w.start();
+  client.attach();
+  await client.settled();
+  await command(w.browser, 'setAutoUpdate', { value: false });
+  w.hub.publish(w.product, { version: '0.3.0' });
+  await command(w.browser, 'check');
+  w.hub.before.set('hello', () => {
+    w.hub.updateElsewhere(w.product);
+    w.disk.setVersion(FOLDER, '0.2.0');
+    w.hub.progress(w.product, 'downloading');
+  });
+  assert.equal((await command(w.browser, 'update')).state.phase, 'updating');
+  assert.equal(w.hub.count('apply'), 0);
+  w.hub.swap(w.product);
+  await w.browser.advance(2000);
+  assert.equal(w.browser.reloads, 1);
+});
+
+test('a folder that is gone for a moment is looked at again', async () => {
+  const w = world();
+  const client = w.start();
+  client.attach();
+  await client.settled();
+  // Windows moves the old folder away before the other one comes in; a rollback has no running operation to follow.
+  const next = w.start();
+  w.hub.before.set('status', () => w.disk.remove(FOLDER, 'manifest.json'));
+  next.attach();
+  await next.settled();
+  assert.equal(w.browser.reloads, 0);
+  w.disk.setVersion(FOLDER, '0.1.0');
+  await w.browser.advance(MINUTE);
+  assert.equal(w.browser.reloads, 1);
+});
+
 // ---- the convenient moment ----
 
 test('an automatic update waits for busy pages without bothering the hub', async () => {

@@ -1,0 +1,71 @@
+/* Mockup only: the switcher, the desk and what the system draws itself. */
+* { box-sizing: border-box; }
+html, body { margin: 0; block-size: 100%; }
+body { display: flex; flex-direction: column; background: #8d949c; font: 13px/18px "Segoe UI", system-ui, sans-serif; }
+[data-theme="dark"] body { background: #3c4147; }
+[hidden] { display: none !important; }
+
+#panel { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 9px 16px; background: #15181b; color: #e8eaec; color-scheme: dark; }
+.bare #panel { display: none; }
+#panel fieldset { display: flex; align-items: center; margin: 0; padding: 0; border: 0; }
+#panel legend { float: left; margin-inline-end: 8px; padding: 0; color: #a9b0b7; }
+#panel .field { display: flex; align-items: center; gap: 8px; color: #a9b0b7; }
+#panel fieldset label { position: relative; }
+#panel fieldset input { position: absolute; inset: 0; margin: 0; opacity: 0; }
+#panel fieldset span { display: block; padding: 4px 10px; border: 1px solid #454c53; margin-inline-start: -1px; }
+#panel fieldset label:first-of-type span { border-radius: 5px 0 0 5px; }
+#panel fieldset label:last-of-type span { border-radius: 0 5px 5px 0; }
+#panel fieldset input:checked + span { background: #e8eaec; border-color: #e8eaec; color: #15181b; }
+#panel fieldset input:focus-visible + span, #panel :is(select, button, .check input):focus-visible { outline: 2px solid #7db7ff; outline-offset: 1px; }
+#panel select, #panel button { padding: 4px 10px; border: 1px solid #454c53; border-radius: 5px; background: #24292e; color: #e8eaec; font: inherit; }
+#panel .check { display: flex; align-items: center; gap: 6px; }
+
+#desk { position: relative; flex: 1; min-block-size: 0; overflow: auto; display: grid; place-items: center; padding: 32px; }
+.bare #desk { padding: 20px; }
+[data-os="mac"] #desk { padding-block-start: 56px; }
+.frame { position: relative; grid-area: 1 / 1; display: flex; flex-direction: column; max-inline-size: 100%; overflow: hidden; resize: both; background: var(--base); }
+.frame .app { flex: 1; min-block-size: 0; }
+
+/* Windows: the system's own title bar, tinted with the page colour. */
+[data-os="win"] .frame { border: 1px solid #6f6f6f; border-radius: 8px; box-shadow: 0 24px 56px rgb(0 0 0 / .34); }
+.caption { flex: none; display: none; align-items: center; block-size: 32px; padding-inline-start: 14px; background: var(--base); color: var(--text); font: 12px/16px "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+[data-os="win"] .caption { display: flex; }
+.caption-icon { inline-size: 16px; block-size: 16px; margin-inline-end: 10px; border-radius: 3px; background: linear-gradient(var(--mark-accent) 0 0) 50% 4px / 10px 3px no-repeat, linear-gradient(var(--on-mark) 0 0) 50% 9px / 10px 3px no-repeat, var(--mark); }
+.caption-title { flex: 1; }
+.caption-buttons { display: flex; }
+.caption-buttons i { position: relative; inline-size: 46px; block-size: 32px; }
+.caption-buttons i:hover { background: var(--hover); }
+.caption-buttons .close:hover { background: #c42b1c; color: #fff; }
+.caption-buttons i::before, .caption-buttons i::after { content: ""; position: absolute; inset: 0; margin: auto; }
+.minimize::before { inline-size: 10px; block-size: 1px; background: currentColor; }
+.maximize::before { inline-size: 10px; block-size: 10px; border: 1px solid; border-radius: 2px; }
+.caption .close::before, .caption .close::after { inline-size: 13px; block-size: 1px; background: currentColor; rotate: 45deg; }
+.caption .close::after { rotate: -45deg; }
+
+/* macOS: traffic lights over the page's own toolbar, and the menu bar. */
+.lights { display: none; position: absolute; z-index: 30; inset-block-start: 20px; inset-inline-start: 20px; gap: 8px; }
+[data-os="mac"] .lights { display: flex; }
+#settings-window .lights { inset-block-start: 12px; inset-inline-start: 12px; }
+.lights > * { inline-size: 12px; block-size: 12px; padding: 0; border: .5px solid rgb(0 0 0 / .18); border-radius: 50%; background: #febc2e; }
+.lights > :first-child { background: #ff5f57; }
+.lights > :last-child { background: #28c840; }
+#settings-window .lights > i { background: color-mix(in srgb, var(--muted) 40%, transparent); }
+[data-os="mac"] .frame { border: .5px solid rgb(0 0 0 / .45); border-radius: 12px; box-shadow: 0 26px 64px rgb(0 0 0 / .42), inset 0 0 0 .5px rgb(255 255 255 / .12); }
+#settings-window { z-index: 2; inline-size: 580px; max-block-size: 100%; resize: none; align-self: start; margin-block-start: 34px; }
+#settings-window .view { block-size: auto; max-block-size: 620px; min-block-size: 300px; }
+#menubar { display: none; position: absolute; inset: 0 0 auto; z-index: 5; block-size: 26px; align-items: stretch; padding-inline: 14px; background: #f4f4f5; color: #1d1d1f; font: 13px/18px var(--font); }
+[data-os="mac"] #menubar { display: flex; }
+[data-theme="dark"] #menubar { background: #2a2b2e; color: #f2f2f4; }
+#menubar button { padding: 0 10px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: default; }
+#menubar .strong { font-weight: 700; }
+#menubar button:hover, #menubar button.open { background: rgb(128 128 128 / .28); }
+.apple { align-self: center; inline-size: 12px; block-size: 12px; margin-inline-end: 8px; border-radius: 4px; background: currentColor; }
+
+.dev-note { display: block; justify-self: start; margin-block-start: 4px; padding: 2px 8px; border: 1px dashed #a05bd6; border-radius: 4px; color: light-dark(#6d2aa3, #d9b0f7); font-size: 12px; line-height: 16px; }
+
+#picker { inline-size: 420px; padding: 20px; border: 2px dashed #a05bd6; border-radius: 8px; background: #fff; color: #1b1b1b; }
+#picker[open] { display: grid; gap: 8px; }
+#picker p { margin: 0; }
+#picker .picker-title { font-weight: 600; }
+#picker button { display: flex; justify-content: space-between; gap: 12px; padding: 7px 12px; border: 1px solid #c9ccd0; border-radius: 5px; background: #f5f6f7; color: inherit; font: inherit; text-align: start; }
+#picker button span { color: #62676d; }

@@ -79,7 +79,7 @@ internal static partial class Program
     // What protocol v2 tells MovieList about the media player.
     private static object PlayerView(ComponentFeed? feed)
     {
-        var suite = ReadSuiteInventory();
+        var suite = Platform.Current.ReadPlayer();
         ComponentDescriptor? latest = null;
         feed?.Catalog?.Components.TryGetValue("mediaPlayerSuite", out latest);
         var operation = ReadComponentOperation() is { ComponentId: "mediaPlayerSuite" } journal ? journal : null;

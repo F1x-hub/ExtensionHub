@@ -10,13 +10,12 @@ internal static class SingleInstance
     private const string OldMutexName = @"Local\MovieListExtensionUpdater.Setup";
 
     private static string MutexName => @"Local\ExtensionHub.Window" + Program.Env.NameTag;
-    private static string PipeName => $"ExtensionHub.Window{Program.Env.NameTag}.{Program.Env.UserSid}";
 
     // Takes the window lock on the calling thread, which must also release it.
     public static HeldLocks Acquire(TimeSpan wait)
     {
         var locks = new HeldLocks();
-        if (locks.Add(HeldMutex.Take(MutexName, wait))) locks.Add(HeldMutex.Take(OldMutexName, wait));
+        if (locks.Add(Platform.Current.TakeLock(MutexName, wait))) locks.Add(Platform.Current.TakeLock(OldMutexName, wait));
         return locks;
     }
 
@@ -25,7 +24,7 @@ internal static class SingleInstance
     {
         try
         {
-            using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.CurrentUserOnly);
+            using var pipe = new NamedPipeClientStream(".", Platform.Current.WindowPipe, PipeDirection.InOut, PipeOptions.CurrentUserOnly);
             pipe.Connect(1500);
             var bytes = Encoding.UTF8.GetBytes(command + "\n");
             pipe.Write(bytes, 0, bytes.Length);
@@ -50,7 +49,7 @@ internal static class SingleInstance
             {
                 try
                 {
-                    using var pipe = new NamedPipeServerStream(PipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+                    using var pipe = new NamedPipeServerStream(Platform.Current.WindowPipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
                         PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous);
                     pipe.WaitForConnectionAsync(cancel).GetAwaiter().GetResult();
                     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);

@@ -114,7 +114,7 @@ internal static partial class Program
 
             var refusal = FolderRules.Check(Env, product, config.ExtensionPath, fresh ? FolderUse.Fresh : FolderUse.Replace,
                 OtherProductFolders(product));
-            if (refusal is not null) return EngineResult.Fail(refusal.Code, refusal.Message);
+            if (refusal is not null) return EngineResult.Fail(refusal);
             // Hubs 1.x started an update here without knowing what is installed.
             if (!fresh && currentVersion is null)
                 return EngineResult.Fail("EXTENSION_FOLDER_INVALID", "The installed version cannot be read from the extension folder.");
@@ -144,7 +144,7 @@ internal static partial class Program
                 InstallPath = config.ExtensionPath
             });
 
-            RegisterRecoveryRunOnce(product, state.OperationId);
+            RunRecoveryAfterCrash(product, state.OperationId);
 
             var executable = StableExecutable();
             if (string.IsNullOrWhiteSpace(executable))
@@ -182,7 +182,7 @@ internal static partial class Program
                 state.LastProgressAt = Env.Now();
                 WriteJournal(JournalPath(product), state);
                 RetryCleanup(product, state);
-                RemoveRecoveryRunOnce(product, state.OperationId);
+                ForgetRecovery(product, state.OperationId);
             }
             return EngineResult.Fail("EXECUTOR_START_FAILED", error.Message);
         }
@@ -235,7 +235,7 @@ internal static partial class Program
         RemoveConfirmProof(state);
         WriteJournal(JournalPath(product), state);
         RetryCleanup(product, state);
-        RemoveRecoveryRunOnce(product, state.OperationId);
+        ForgetRecovery(product, state.OperationId);
         HubLog.Write("apply.confirmed", ("product", product.Id), ("operation", state.OperationId), ("version", state.Version));
         return EngineResult.Done(state);
     }
@@ -283,7 +283,7 @@ internal static partial class Program
         state.LastProgressAt = Env.Now();
         WriteJournal(JournalPath(product), state);
         RetryCleanup(product, state);
-        RemoveRecoveryRunOnce(product, state.OperationId);
+        ForgetRecovery(product, state.OperationId);
         HubLog.Write("apply.closed", ("product", product.Id), ("operation", state.OperationId), ("code", errorCode));
     }
 
@@ -411,7 +411,7 @@ internal static partial class Program
             // right before it is moved.
             var refusal = FolderRules.Check(Env, product, input.InstallPath, fresh ? FolderUse.Fresh : FolderUse.Replace,
                 OtherProductFolders(product));
-            if (refusal is not null) throw new InvalidDataException(refusal.Message);
+            if (refusal is not null) throw new InvalidDataException(Problems.Russian(refusal));
             RemoveFolderProof(product);
 
             var recoveryPath = GetRecoveryPath(product, input.InstallPath, operationId);
@@ -425,26 +425,14 @@ internal static partial class Program
             {
                 // Checked as empty or missing a moment ago; an empty folder is
                 // removed so the release can take its name.
-                if (Directory.Exists(input.InstallPath)) Directory.Delete(input.InstallPath, recursive: false);
+                if (Directory.Exists(input.InstallPath)) Directory.Delete(input.InstallPath, recursive: OperatingSystem.IsMacOS() && IsEmptyFolder(input.InstallPath));
                 MoveWithRetry(extractionPath, input.InstallPath);
             }
             else
             {
                 UpdateOperationState(product, operationId, state => state.RecoveryPath = recoveryPath);
                 DeleteKnownDirectory(recoveryPath);
-                MoveWithRetry(input.InstallPath, recoveryPath);
-                try
-                {
-                    MoveWithRetry(extractionPath, input.InstallPath);
-                }
-                catch
-                {
-                    if (!Directory.Exists(input.InstallPath) && Directory.Exists(recoveryPath))
-                    {
-                        MoveWithRetry(recoveryPath, input.InstallPath);
-                    }
-                    throw;
-                }
+                Platform.Current.ReplaceFolder(extractionPath, input.InstallPath, recoveryPath);
             }
 
             // A first install of a v1 product has no client that could confirm
@@ -465,7 +453,7 @@ internal static partial class Program
             {
                 var done = ReadJournal(product).State;
                 if (done is not null) RetryCleanup(product, done);
-                RemoveRecoveryRunOnce(product, operationId);
+                ForgetRecovery(product, operationId);
             }
             HubLog.Write("apply.replaced", ("product", product.Id), ("operation", operationId), ("version", state.Version));
         }
@@ -496,7 +484,7 @@ internal static partial class Program
                     });
                     var cleanupState = ReadJournal(product).State;
                     if (cleanupState is not null) RetryCleanup(product, cleanupState);
-                    RemoveRecoveryRunOnce(product, operationId);
+                    ForgetRecovery(product, operationId);
                 }
             }
             catch
@@ -532,12 +520,13 @@ internal static partial class Program
         if (currentVersion is not null && TryParseStableVersion(state.Version, out var targetVersion)
             && targetVersion.CompareTo(currentVersion) == 0)
         {
+            KeepExchangedCopy(product, state);
             state.Status = "awaiting_confirmation";
             state.ErrorCode = null;
             state.ErrorMessage = null;
             state.LastProgressAt = Env.Now();
             WriteJournal(JournalPath(product), state);
-            RemoveRecoveryRunOnce(product, state.OperationId);
+            ForgetRecovery(product, state.OperationId);
             return;
         }
 
@@ -549,10 +538,10 @@ internal static partial class Program
             if (!SamePath(state.InstallPath, config.ExtensionPath))
                 throw new InvalidDataException("The update journal names another folder than the connected one.");
             var recoveryPath = RecoveryCopyOf(product, state);
-            if (recoveryPath is not null && Directory.Exists(recoveryPath))
+            if (recoveryPath is not null && Directory.Exists(recoveryPath) && !IsAlreadyRestored(state, currentVersion, recoveryPath))
             {
                 var refusal = FolderRules.Check(Env, product, state.InstallPath, FolderUse.Recover, OtherProductFolders(product));
-                if (refusal is not null) throw new InvalidDataException(refusal.Message);
+                if (refusal is not null) throw new InvalidDataException(Problems.Russian(refusal));
                 RestoreCopy(product, state.InstallPath, recoveryPath, state.OperationId);
             }
             else if (wasReplacing && state.Fresh != true && !Directory.Exists(state.InstallPath))
@@ -562,7 +551,7 @@ internal static partial class Program
                 state.ErrorMessage = "The extension folder is missing and no recovery copy is available.";
                 state.LastProgressAt = Env.Now();
                 WriteJournal(JournalPath(product), state);
-                RegisterRecoveryRunOnce(product, state.OperationId);
+                RunRecoveryAfterCrash(product, state.OperationId);
                 return;
             }
 
@@ -578,7 +567,7 @@ internal static partial class Program
             state.LastProgressAt = Env.Now();
             WriteJournal(JournalPath(product), state);
             RetryCleanup(product, state);
-            RemoveRecoveryRunOnce(product, state.OperationId);
+            ForgetRecovery(product, state.OperationId);
             HubLog.Write("apply.recovered", ("product", product.Id), ("operation", state.OperationId), ("code", state.ErrorCode));
         }
         catch (Exception error)
@@ -588,32 +577,46 @@ internal static partial class Program
             state.ErrorMessage = error.Message;
             state.LastProgressAt = Env.Now();
             WriteJournal(JournalPath(product), state);
-            RegisterRecoveryRunOnce(product, state.OperationId);
+            RunRecoveryAfterCrash(product, state.OperationId);
             HubLog.Write("apply.recovery-required", ("product", product.Id), ("operation", state.OperationId));
         }
     }
+
+    // macOS exchanges two folders in one step and only then moves the previous
+    // version from the place of the new one to recovery\. A crash in between
+    // leaves it in staging\, where cleanup would delete it.
+    private static void KeepExchangedCopy(Product product, OperationState state)
+    {
+        try
+        {
+            if (state.Fresh == true || RecoveryCopyOf(product, state) is not { } copy || Directory.Exists(copy)) return;
+            var exchanged = Path.Combine(GetStagingPath(product, state.InstallPath, state.OperationId), "extension");
+            if (state.PreviousVersion is not null && ReadCurrentManifestVersion(exchanged)?.ToString() == state.PreviousVersion)
+                MoveWithRetry(exchanged, copy);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException) { }
+    }
+
+    // The same crash while a copy is put back: the previous version is live
+    // again and the "copy" is the version that failed.
+    private static bool IsAlreadyRestored(OperationState state, Version? live, string copy) =>
+        state.PreviousVersion is not null && live?.ToString() == state.PreviousVersion && HoldsFailedVersion(state, copy);
+
+    private static bool HoldsFailedVersion(OperationState state, string copy) =>
+        state.Version != state.PreviousVersion && ReadCurrentManifestVersion(copy)?.ToString() == state.Version;
 
     // Puts a copy back in place of the live folder. Whatever is there now is
     // moved to failed\ first and deleted only once the copy is in place.
     private static void RestoreCopy(Product product, string installPath, string copy, string operationId)
     {
-        string? aside = null;
-        if (Directory.Exists(installPath))
-        {
-            aside = GetFailedPath(product, installPath, operationId);
-            if (Directory.Exists(aside)) aside += "-" + RandomToken(4);
-            MoveWithRetry(installPath, aside);
-        }
-        try
+        if (!Directory.Exists(installPath))
         {
             MoveWithRetry(copy, installPath);
+            return;
         }
-        catch
-        {
-            if (aside is not null && !Directory.Exists(installPath) && Directory.Exists(aside)) MoveWithRetry(aside, installPath);
-            throw;
-        }
-        if (aside is null) return;
+        var aside = GetFailedPath(product, installPath, operationId);
+        if (Directory.Exists(aside)) aside += "-" + RandomToken(4);
+        Platform.Current.ReplaceFolder(copy, installPath, aside);
         TryDeleteDirectory(aside);
         try
         {
@@ -635,7 +638,7 @@ internal static partial class Program
         var state = RepairJournal(product, config);
         if (state is null || !string.Equals(state.OperationId, operationId, StringComparison.Ordinal))
         {
-            RemoveRecoveryRunOnce(product, operationId);
+            ForgetRecovery(product, operationId);
             return 0;
         }
 
@@ -643,7 +646,7 @@ internal static partial class Program
         if (state.Status is "awaiting_confirmation" or "succeeded" or "failed")
         {
             if (state.CleanupPending) RetryCleanup(product, state);
-            RemoveRecoveryRunOnce(product, operationId);
+            ForgetRecovery(product, operationId);
             return 0;
         }
         if (state.Manual == true) return 0;
@@ -685,10 +688,11 @@ internal static partial class Program
     internal static (string Path, string? Version)? RollbackTarget(Product product, InstallConfig config, OperationState? state)
     {
         if (state is null || !SamePath(state.InstallPath, config.ExtensionPath)) return null;
-        if (state.LastWorking is { } kept && IsRecoveryCopyPath(product, config.ExtensionPath, kept.Path) && Directory.Exists(kept.Path))
+        if (state.LastWorking is { } kept && IsRecoveryCopyPath(product, config.ExtensionPath, kept.Path) && Directory.Exists(kept.Path)
+            && !HoldsFailedVersion(state, kept.Path))
             return (kept.Path, kept.Version ?? ReadCurrentManifestVersion(kept.Path)?.ToString());
         if (state.Status is "awaiting_confirmation" && state.Fresh != true
-            && RecoveryCopyOf(product, state) is { } own && Directory.Exists(own))
+            && RecoveryCopyOf(product, state) is { } own && Directory.Exists(own) && !HoldsFailedVersion(state, own))
             return (own, state.PreviousVersion ?? ReadCurrentManifestVersion(own)?.ToString());
         return null;
     }
@@ -698,16 +702,16 @@ internal static partial class Program
     internal static EngineResult RollbackCore(Product product)
     {
         using var locks = TakeGateAndProduct(product, GateWait, TimeSpan.FromSeconds(2));
-        if (!locks.Held) return EngineResult.Fail("UPDATE_IN_PROGRESS", "Сейчас идёт другое обновление. Повторите через минуту.");
+        if (!locks.Held) return EngineResult.Fail(new Problem("UPDATE_IN_PROGRESS") { Detail = "other" });
         var config = LoadConfig(product);
-        if (config is null) return EngineResult.Fail("NOT_CONNECTED", $"{product.Name} не подключён.");
+        if (config is null) return EngineResult.Fail(new Problem("NOT_CONNECTED") { ProductId = product.Id });
         var state = RepairJournal(product, config);
         var target = RollbackTarget(product, config, state);
-        if (state is null || target is null) return EngineResult.Fail("ROLLBACK_UNAVAILABLE", "Копии прежней версии нет.");
+        if (state is null || target is null) return EngineResult.Fail(new Problem("ROLLBACK_UNAVAILABLE"));
         if (ReadFolderExtensionId(target.Value.Path) != product.ExtensionId)
-            return EngineResult.Fail("ROLLBACK_UNAVAILABLE", "Копия прежней версии повреждена.");
+            return EngineResult.Fail(new Problem("ROLLBACK_UNAVAILABLE") { Detail = "damaged" });
         var refusal = FolderRules.Check(Env, product, config.ExtensionPath, FolderUse.Recover, OtherProductFolders(product));
-        if (refusal is not null) return EngineResult.Fail(refusal.Code, refusal.Message);
+        if (refusal is not null) return EngineResult.Fail(refusal);
 
         var removedVersion = ReadCurrentManifestVersion(config.ExtensionPath)?.ToString() ?? state.Version;
         try
@@ -716,7 +720,7 @@ internal static partial class Program
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            return EngineResult.Fail("ROLLBACK_FAILED", "Не удалось вернуть прежнюю версию: " + error.Message);
+            return EngineResult.Fail(new Problem("ROLLBACK_FAILED") { Reason = error.Message });
         }
         state.Status = "failed";
         state.ErrorCode = "ROLLED_BACK";
@@ -727,7 +731,7 @@ internal static partial class Program
         state.LastProgressAt = Env.Now();
         WriteJournal(JournalPath(product), state);
         RetryCleanup(product, state);
-        RemoveRecoveryRunOnce(product, state.OperationId);
+        ForgetRecovery(product, state.OperationId);
         if (TryParseStableVersion(removedVersion, out _))
         {
             config.SkippedVersion = removedVersion;
@@ -742,12 +746,12 @@ internal static partial class Program
     internal static EngineResult ResolveManualRecovery(Product product, bool restoreCopy)
     {
         using var locks = TakeGateAndProduct(product, GateWait, TimeSpan.FromSeconds(2));
-        if (!locks.Held) return EngineResult.Fail("UPDATE_IN_PROGRESS", "Сейчас идёт другое обновление. Повторите через минуту.");
+        if (!locks.Held) return EngineResult.Fail(new Problem("UPDATE_IN_PROGRESS") { Detail = "other" });
         var config = LoadConfig(product);
-        if (config is null) return EngineResult.Fail("NOT_CONNECTED", $"{product.Name} не подключён.");
+        if (config is null) return EngineResult.Fail(new Problem("NOT_CONNECTED") { ProductId = product.Id });
         var state = RepairJournal(product, config);
         if (state is null || state.Status != "recovery_required")
-            return EngineResult.Fail("RECOVERY_NOT_NEEDED", "Восстановление не требуется.");
+            return EngineResult.Fail(new Problem("RECOVERY_NOT_NEEDED"));
         if (restoreCopy)
         {
             state.Manual = null;
@@ -758,7 +762,7 @@ internal static partial class Program
         else
         {
             if (!Directory.Exists(config.ExtensionPath) || ReadFolderExtensionId(config.ExtensionPath) != product.ExtensionId)
-                return EngineResult.Fail("RECOVERY_REQUIRED", "Текущая папка расширения повреждена: оставить её нельзя.");
+                return EngineResult.Fail(new Problem("RECOVERY_REQUIRED") { Detail = "damaged" });
             state.Status = "failed";
             state.ErrorCode = "RECOVERY_DISMISSED";
             state.ErrorMessage = "The current folder was kept.";
@@ -767,48 +771,24 @@ internal static partial class Program
             state.LastProgressAt = Env.Now();
             WriteJournal(JournalPath(product), state);
             RetryCleanup(product, state);
-            RemoveRecoveryRunOnce(product, state.OperationId);
+            ForgetRecovery(product, state.OperationId);
         }
         var result = ReadJournal(product).State;
         return result?.Status == "recovery_required"
-            ? EngineResult.Fail("RECOVERY_REQUIRED", result.ErrorMessage ?? "Восстановить не удалось.")
+            ? EngineResult.Fail(new Problem("RECOVERY_REQUIRED") { Detail = "failed", Reason = result.ErrorMessage })
             : EngineResult.Done(result);
     }
 
-    // ---- RunOnce ----
+    // ---- after a crash ----
 
-    // The value name starts with "!": Windows then removes the entry only after
-    // the command has run, so a logon cut short repeats the recovery.
-    internal static void RegisterRecoveryRunOnce(Product product, string operationId)
+    internal static void RunRecoveryAfterCrash(Product product, string operationId)
     {
         var executable = StableExecutable();
         if (string.IsNullOrWhiteSpace(executable))
             throw new InvalidOperationException("The updater executable path is unavailable.");
-
-        var escapedExecutable = executable.Replace("\"", "\\\"");
-        using var key = Env.CreateUserKey(RunOncePath);
-        key.SetValue("!" + product.RunOnceName, $"\"{escapedExecutable}\" --recover {product.Id} {operationId}",
-            Microsoft.Win32.RegistryValueKind.String);
-        key.DeleteValue(product.RunOnceName, throwOnMissingValue: false);
+        Platform.Current.RunAfterCrash(product.RunOnceName, executable, $"--recover {product.Id} {operationId}");
     }
 
-    internal static void RemoveRecoveryRunOnce(Product product, string operationId)
-    {
-        try
-        {
-            using var key = Env.OpenUserKey(RunOncePath, writable: true);
-            if (key is null) return;
-            // Both the 2.x name and the name hubs 1.x wrote.
-            foreach (var name in new[] { "!" + product.RunOnceName, product.RunOnceName })
-            {
-                if (key.GetValue(name) is not string command) continue;
-                if (string.IsNullOrWhiteSpace(command) || command.EndsWith(" " + operationId, StringComparison.OrdinalIgnoreCase))
-                    key.DeleteValue(name, throwOnMissingValue: false);
-            }
-        }
-        catch
-        {
-            // A stale one-shot entry is harmless; the next host status retries cleanup.
-        }
-    }
+    internal static void ForgetRecovery(Product product, string operationId) =>
+        Platform.Current.ForgetAfterCrash(product.RunOnceName, operationId);
 }

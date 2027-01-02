@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A throwaway program that checks what docs/macos.md assumes about macOS.
+       It shares no code, name or folder with the hub. Publish it per runtime:
+       dotnet publish -c Release -r osx-arm64 (or osx-x64). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>HubMacProbe</AssemblyName>
+    <RootNamespace>HubMacProbe</RootNamespace>
+    <Version>1.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- The same publish shape as the hub. -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- Calls into macOS are guarded by the run mode, not by the analyzer. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="page\probe.html" LogicalName="probe/index.html" />
+    <EmbeddedResource Include="page\probe.js" LogicalName="probe/probe.js" />
+    <!-- The real page of the hub, unchanged: it must load in WKWebView as it is. -->
+    <EmbeddedResource Include="..\..\src\Hub\Hub\*.*" LogicalName="hub/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

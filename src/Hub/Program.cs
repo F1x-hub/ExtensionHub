@@ -55,13 +55,16 @@ internal static partial class Program
             var result = Uninstall();
             if (!args.Any(arg => Is(arg, "--quiet")))
             {
-                MessageBox.Show(
-                    result.Ok
-                        ? "Extension Hub больше не запускается браузером. Папки расширений и их настройки остались на месте."
-                        : result.Message,
-                    "Extension Hub", MessageBoxButtons.OK, result.Ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                var texts = new Texts();
+                Platform.Current.ShowMessage(result.Ok ? texts["host.uninstalled"] : texts.Get("host.removeFailed", ("reason", texts.Reason(result.Problem!))), warning: !result.Ok);
             }
             return result.Ok ? 0 : 2;
+        }
+
+        if (Is(mode, "--remove"))
+        {
+            HubLog.Start("remove");
+            return args.Length == 2 && Guid.TryParse(args[1], out var removal) ? ExecuteRemoval(removal.ToString("D")) : 1;
         }
 
         if (args.Length == 0 || args.Any(arg => Is(arg, "--setup")))
@@ -83,22 +86,20 @@ internal static partial class Program
             if (!window.Held)
             {
                 if (!SingleInstance.Send("show"))
-                    MessageBox.Show("Extension Hub уже открыт.", "Extension Hub", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    Platform.Current.ShowMessage(new Texts()["host.running"], warning: false);
                 return 0;
             }
             var outcome = EnsureInstalled();
-            if (outcome == InstallOutcome.Relaunch)
+            // Once only: a Mac may run even the installed app from another path.
+            if (outcome == InstallOutcome.Relaunch && !afterUpdate)
             {
                 // The installed hub is this version or newer: its window is the
                 // one to show, and the downloaded file is no longer needed.
                 window.Dispose();
-                StartHubWindow(afterUpdate: true);
+                Platform.Current.OpenHub(afterUpdate: true);
                 return 0;
             }
-            ApplicationConfiguration.Initialize();
-            if (HubWindow.IsRuntimeAvailable()) Application.Run(new HubWindow(outcome == InstallOutcome.Busy));
-            else Application.Run(new SetupForm());
-            return 0;
+            return Platform.Current.RunWindow(busy: outcome == InstallOutcome.Busy);
         }
         finally
         {
