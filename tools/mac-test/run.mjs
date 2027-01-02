@@ -471,9 +471,15 @@ async function updateByExtension() {
     const before = json(journal).operationId;
     const browser = await open(BROWSERS[0]);
     try {
-      await browser.evaluate(`document.getElementById('check').click()`);
-      await until('the client sees 0.1.1', () => browser.evaluate(`document.getElementById('state').textContent.includes('0.1.1')`));
-      await browser.evaluate(`document.getElementById('update').click()`);
+      // The client still remembers the last round, where 0.1.1 was installed. Only a check tells it that there is an update
+      // again, and a click before the page is ready is lost. With automatic updates on the update may start at once.
+      await until('the client is offered 0.1.1', async () => json(journal).operationId !== before || browser.evaluate(`(() => {
+        let state; try { state = JSON.parse(document.getElementById('state').textContent); } catch { return false; }
+        if (state.updateAvailable || state.phase !== 'idle') return true;
+        if (!document.getElementById('answer').textContent.endsWith('...')) document.getElementById('check').click();
+        return false;
+      })()`), 30_000);
+      if (json(journal).operationId === before) await browser.evaluate(`document.getElementById('update').click()`);
       let replaced;
       await until(`update ${round}: the new version confirms itself`, () => {
         const now = json(journal);
