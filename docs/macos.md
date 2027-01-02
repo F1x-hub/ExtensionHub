@@ -29,7 +29,7 @@ signature, the Mac job of `release.yml`, the permanent checks in `mac.yml` and t
 way to it was rehearsed on GitHub with a key made for that run, without publishing.
 
 Seen in run [53217000184](https://github.com/F1x-hub/ExtensionHub/actions/runs/53217000184), on macOS 27.0.1, 26.7.3 and 15.8.3 (62 checks each) with
-Apple silicon, with the app used as a person uses it, besides the hub tests of both channels (39 groups; 1974 and 1983 checks).:
+Apple silicon, with the app used as a person uses it, besides the hub tests of both channels (39 groups; 1974 and 1983 checks):
 
 - install from a marked and translocated download, manifests for Chrome and Edge and calls from both;
 - an update started by the extension and confirmed by it, rollback, an updater killed eight times while queued, downloading and replacing;

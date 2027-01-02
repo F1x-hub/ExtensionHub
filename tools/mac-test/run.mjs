@@ -483,6 +483,13 @@ async function updateByExtension() {
       }, 30_000);
       took.push(Date.now() - (replaced ?? Date.now()));
       if (wholeRelease() !== '0.1.1') throw new Error(`update ${round} left ${wholeRelease()}`);
+      // The next round is the same pair of versions. A client that could not write down its success before the browser
+      // closes would take it for one more reload that did not help, and stop after the second.
+      await until(`update ${round}: the client has written it down`, async () => {
+        const { client } = JSON.parse(await clientSays(browser));
+        return client['extensionHub.state']?.runningVersion === '0.1.1' && client['extensionHub.internal']?.reload === null;
+      }, 30_000);
+      await pause(1000);
     } catch (error) {
       await diagnose('update');
       writeFileSync(join(out, 'hang-update-client.json'), await clientSays(browser));
