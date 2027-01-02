@@ -297,17 +297,22 @@ internal static partial class Program
             {
                 try
                 {
-                    running |= process.Id != Environment.ProcessId
-                        && string.Equals(process.MainModule?.FileName, executable, StringComparison.OrdinalIgnoreCase);
+                    running |= process.Id != Environment.ProcessId && MayBeProcessOf(process.MainModule?.FileName, executable);
                 }
-                // Windows cannot name the file of a process in its first moments,
-                // and those are the ones that matter. A process of another person is refused.
+                // Another answer of the first moments. A process of another person is refused.
                 catch (System.ComponentModel.Win32Exception error) { running |= error.NativeErrorCode != 5; }
                 catch (InvalidOperationException) { }
             }
         }
         return running;
     }
+
+    // In the first moments of a process, and those are the ones that matter,
+    // Windows names no file, or ntdll.dll. The process was found by the name of
+    // the program, so a file of another name means that it is still starting.
+    internal static bool MayBeProcessOf(string? file, string executable) =>
+        string.Equals(file, executable, StringComparison.OrdinalIgnoreCase)
+        || !string.Equals(Path.GetFileName(file), Path.GetFileName(executable), StringComparison.OrdinalIgnoreCase);
 
     // A worker that died is noticed by any later call: the journal is closed
     // by what is on disk, so the client stops waiting.

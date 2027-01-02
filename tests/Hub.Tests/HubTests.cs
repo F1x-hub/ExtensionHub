@@ -1054,6 +1054,11 @@ internal static partial class HubTests
         File.Copy(OperatingSystem.IsWindows() ? Path.Combine(Environment.SystemDirectory, "ping.exe") : "/bin/sleep", file);
         Same(false, Program.IsAnotherRunning(file), "nobody runs it");
         Same(false, Program.IsAnotherRunning(Environment.ProcessPath!), "the one who asks does not count");
+        // What the system says of a process that is just starting: the rounds below meet it rarely.
+        Same(true, Program.MayBeProcessOf(null, file), "starting: no file is named yet");
+        Same(true, Program.MayBeProcessOf(Path.Combine(Path.GetTempPath(), "ntdll.dll"), file), "starting: a system library is named");
+        Same(true, Program.MayBeProcessOf(file, file), "a hub of this file");
+        Same(false, Program.MayBeProcessOf(Path.Combine(Path.GetTempPath(), "other", Path.GetFileName(file)), file), "a hub of another folder");
         for (var round = 0; round < 20; round++)
         {
             var start = new ProcessStartInfo(file, OperatingSystem.IsWindows() ? "-n 60 127.0.0.1" : "60") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
